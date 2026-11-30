@@ -222,6 +222,11 @@ class DiscountController extends Controller
                     if ($request->input('type') === 'percent' && ($value < 1 || $value > 100)) {
                         $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100 ค่ะ');
                     }
+                    // 🎟️ (30/11/26 owner): fixed มูลค่า 0 = โค้ดที่ไม่ลดอะไรเลย → ต้อง ≥ 1 บาท
+                    //    (set_room_price ยังรับ 0 ได้ — ราคาห้อง 0 บาท/คืนมีความหมาย)
+                    if ($request->input('type') === 'fixed' && $value < 1) {
+                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ');
+                    }
                 },
             ],
             'room_type_ids' => 'nullable|array',
@@ -284,6 +289,9 @@ class DiscountController extends Controller
                     $effectiveType = $request->input('type', $discount->type);
                     if ($effectiveType === 'percent' && ($value < 1 || $value > 100)) {
                         $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100 ค่ะ');
+                    }
+                    if ($effectiveType === 'fixed' && $value < 1) {
+                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ');
                     }
                 },
             ],
