@@ -69,16 +69,17 @@ class DiscountTest extends TestCase
         ]);
     }
 
-    private function createDraftBooking(User $user, RoomType $roomType, int $roomCount = 1, int $nights = 1): Booking
+    private function createDraftBooking(?User $user, RoomType $roomType, int $roomCount = 1, int $nights = 1): Booking
     {
         $checkIn = Carbon::today()->addDays(5)->toDateString();
         $checkOut = Carbon::today()->addDays(5 + $nights)->toDateString();
 
         $booking = Booking::create([
             'id' => Str::uuid(),
-            'user_id' => $user->id,
+            // 🏛️ $user = null → บิล userless (walk-in โหมด B / หน่วยงาน) ที่ admin สร้าง
+            'user_id' => $user?->id,
             'confirmation' => '202608-'.str_pad((string) rand(1, 99999), 5, '0', STR_PAD_LEFT),
-            'source' => 'online',
+            'source' => $user ? 'online' : 'admin',
             'status' => 'draft',
             'total_amount' => 0,
             'payment_deadline' => Carbon::now()->addHours(24),
@@ -1301,5 +1302,131 @@ class DiscountTest extends TestCase
                 'max_uses' => 99,
             ])->assertStatus(200);
         $this->assertSame(99, $discount->fresh()->max_uses);
+    }
+
+    // =========================================================================
+    // 🏛️ Userless bookings (walk-in โหมด B / หน่วยงาน) — owner decision 30/11/26
+    //    เดิม insert redemption ชน user_id NOT NULL → HTTP 500
+    // =========================================================================
+
+    public function test_admin_can_apply_code_to_userless_draft(): void
+    {
+        $admin = $this->makeUser('admin');
+        $roomType = $this->createRoomType(2000);
+        Discount::create(['code' => 'WALKIN10', 'type' => 'percent', 'value' => 10, 'is_active' => true]);
+
+        $booking = $this->createDraftBooking(null, $roomType);
+
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/bookings/{$booking->id}/discount-code", [
+            'code' => 'WALKIN10',
+        ])->assertStatus(200);
+
+        $this->assertSame('WALKIN10', $booking->fresh()->discount_code);
+        $this->assertEquals(1800, $booking->fresh()->total_amount);
+        $redemption = DiscountRedemption::where('booking_room_id', $booking->bookingRooms()->first()->id)->first();
+        $this->assertNotNull($redemption);
+        $this->assertNull($redemption->user_id);
+        $this->assertSame('held', $redemption->status);
+    }
+
+    public function test_admin_mode_b_create_with_discount_code_is_not_500(): void
+    {
+        $admin = $this->makeUser('admin');
+        $roomType = $this->createRoomType(2000);
+        Discount::create(['code' => 'HEAD10', 'type' => 'percent', 'value' => 10, 'is_active' => true]);
+
+        $response = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/bookings', [
+            'source' => 'admin',
+            'customer_name' => 'Walk-in Guest',
+            'discount_code' => 'head10',
+            'booking_rooms' => [[
+                'room_type_id' => $roomType->id,
+                'check_in' => Carbon::today()->addDays(2)->toDateString(),
+                'check_out' => Carbon::today()->addDays(3)->toDateString(),
+            ]],
+        ]);
+
+        $response->assertStatus(201);
+        $booking = Booking::find($response->json('booking_id'));
+        $this->assertNull($booking->user_id);
+        $this->assertSame('HEAD10', $booking->discount_code);
+        $this->assertEquals(1800, $booking->total_amount);
+        $this->assertCount(1, DiscountRedemption::whereNull('user_id')->get());
+    }
+
+    public function test_admin_update_booking_payment_with_code_on_userless_draft(): void
+    {
+        $admin = $this->makeUser('admin');
+        $roomType = $this->createRoomType(2000);
+        Discount::create(['code' => 'ORG100', 'type' => 'fixed', 'value' => 100, 'is_active' => true]);
+
+        $booking = $this->createDraftBooking(null, $roomType);
+
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/bookings/{$booking->id}", [
+            'discount_code' => 'ORG100',
+        ])->assertStatus(200);
+
+        $this->assertSame('ORG100', $booking->fresh()->discount_code);
+        $this->assertEquals(1900, $booking->fresh()->total_amount);
+    }
+
+    public function test_userless_bookings_skip_per_user_quota_but_respect_global_quota(): void
+    {
+        $admin = $this->makeUser('admin');
+        $roomType = $this->createRoomType(1000);
+        $this->createRoom($roomType);
+        $this->createRoom($roomType);
+        Discount::create([
+            'code' => 'ORGQUOTA',
+            'type' => 'percent',
+            'value' => 10,
+            'max_uses' => 2,
+            'max_uses_per_user' => 1,
+            'is_active' => true,
+        ]);
+
+        // 2 บิล userless แยกกัน — ไม่แชร์โควตาต่อคน (null ไม่ใช่ "คนเดียวกัน")
+        foreach (range(1, 2) as $i) {
+            $booking = $this->createDraftBooking(null, $roomType);
+            $this->actingAs($admin, 'sanctum')->putJson("/api/v1/bookings/{$booking->id}/discount-code", [
+                'code' => 'ORGQUOTA',
+            ])->assertStatus(200);
+        }
+
+        // ใบที่ 3 — โควตารวมเต็ม (2/2) → 422 ตามปกติ
+        $third = $this->createDraftBooking(null, $roomType);
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/bookings/{$third->id}/discount-code", [
+            'code' => 'ORGQUOTA',
+        ])->assertStatus(422)
+            ->assertJson(['message' => 'โค้ด ORGQUOTA ถูกใช้ครบโควตาแล้วค่ะ']);
+    }
+
+    public function test_create_discount_rejects_fixed_zero_but_allows_set_room_price_zero(): void
+    {
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin, 'sanctum')->postJson('/api/v1/discounts', [
+            'code' => 'FIXZERO',
+            'type' => 'fixed',
+            'value' => 0,
+        ])->assertStatus(422)->assertJsonValidationErrors('value');
+
+        $this->actingAs($admin, 'sanctum')->postJson('/api/v1/discounts', [
+            'code' => 'FREEROOM',
+            'type' => 'set_room_price',
+            'value' => 0,
+        ])->assertStatus(201);
+    }
+
+    public function test_update_fixed_discount_to_zero_is_rejected(): void
+    {
+        $admin = $this->makeUser('admin');
+        $discount = Discount::create(['code' => 'FIX50', 'type' => 'fixed', 'value' => 50, 'is_active' => true]);
+
+        $this->actingAs($admin, 'sanctum')->putJson("/api/v1/discounts/{$discount->id}", [
+            'value' => 0,
+        ])->assertStatus(422)->assertJsonValidationErrors('value');
+
+        $this->assertEquals(50, $discount->fresh()->value);
     }
 }

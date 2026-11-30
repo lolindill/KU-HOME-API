@@ -102,7 +102,7 @@ curl -s -H "Accept: application/json" -H "Authorization: Bearer <ADMIN_TOKEN>" h
 - **🎟️ Discount system (2026-08-27):** ระบบส่วนลด v2.1 บริหารจัดการผ่าน `DiscountService` (`app/Services/Discount/DiscountService.php`) เป็น single source of truth
   - ฐานคิดเงิน: **เฉพาะค่าห้อง** (`room_amount = rate × nights`) — addon (breakfast, extra_bed, early, late) ไม่โดนลด
   - Types: `percent` (1-100), `fixed` (integer บาท ต่อ booking_room), `set_room_price` (integer บาท ราคาห้อง/คืน)
-  - Quotas: 1 eligible booking_room = 1 slot; ทั้ง global (`max_uses`) และ per-user (`max_uses_per_user`) นับรวม `held` + `used`; All-or-nothing (ถ้าโควตาเหลือไม่พอ K ห้อง จะ reject 422 ทั้งชุด)
+  - Quotas: 1 eligible booking_room = 1 slot; ทั้ง global (`max_uses`) และ per-user (`max_uses_per_user`) นับรวม `held` + `used`; All-or-nothing (ถ้าโควตาเหลือไม่พอ K ห้อง จะ reject 422 ทั้งชุด) · 🏛️ **(30/11/26)** บิล userless (walk-in/หน่วยงาน) ใช้โค้ดได้ — redemption `user_id = null` นับเฉพาะ global ข้าม per-user · `fixed` ต้อง ≥ 1 บาท
   - Single source of truth: **ห้าม insert `discount_redemptions` นอก `DiscountService`** (ยกเว้น transitionStatus hook `held → used` และ DB cascade)
   - ไม่มี `DELETE /discounts/{id}` endpoint (FK restrict) เพื่อรักษา audit trail ทางการเงิน — ใช้ soft toggle (`PATCH /discounts/{id}/toggle`) แทน
   - Endpoints ค้นหาและดูโค้ด (2026-09-07 · แก้ placement 2026-11-11 scrutinize): `GET /discounts/{code}` (ดูรายตัวด้วย code name หรือ UUID) = **any-authenticated ไม่ใช่ role:admin** — dual behavior ใน `DiscountController::show` (admin เห็น row เต็ม · ผู้ใช้ทั่วไปเห็น safe subset เฉพาะ active / inactive→404) · `GET /discounts` + filter `?code=CODE` (exact) / `?search=TERM` (partial) = admin (`DiscountController::index`)

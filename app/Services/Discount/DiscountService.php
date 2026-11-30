@@ -67,8 +67,11 @@ class DiscountService
             DiscountRedemption::whereIn('booking_room_id', $rooms->pluck('id'))->delete();
 
             // 4) 🧮 นับ quota (held + used รวมกัน — ทั้งสองแบบกิน pool)
+            //    🏛️ (30/11/26 owner): บิล userless (walk-in/หน่วยงาน) ใช้โค้ดได้ — นับเฉพาะโควตารวม
+            //    ข้ามโควตาต่อคน (ไม่มีเจ้าของให้นับ · ห้าม where user_id = null ไม่งั้นบิล userless
+            //    ทุกใบจะแชร์โควตาต่อคนก้อนเดียวกัน)
             $globalUsed = DiscountRedemption::where('discount_id', $discount->id)->count();
-            $userUsed = DiscountRedemption::where('discount_id', $discount->id)
+            $userUsed = $booking->user_id === null ? 0 : DiscountRedemption::where('discount_id', $discount->id)
                 ->where('user_id', $booking->user_id)
                 ->count();
 
@@ -82,7 +85,7 @@ class DiscountService
                 }
             }
 
-            if ($discount->max_uses_per_user !== null && $userUsed + $k > $discount->max_uses_per_user) {
+            if ($booking->user_id !== null && $discount->max_uses_per_user !== null && $userUsed + $k > $discount->max_uses_per_user) {
                 throw new Exception("นายท่านใช้โค้ด {$discount->code} ครบโควตาต่อคนแล้วค่ะ ({$discount->max_uses_per_user} ห้อง)", 422);
             }
 

@@ -2743,3 +2743,13 @@ Public route → cap `(end − start) ≤ 365` คืน (366 max) → เกิ
 - **เลือก Sanctum callback แทน middleware ใหม่:** ครอบทุก route ที่ใช้ `auth:sanctum` อัตโนมัติ (รวม `images.file`) ไม่ต้องแตะ route group · ⚠️ `actingAs()` ใน test ข้าม guard → test พฤติกรรม token ต้องใช้ Bearer จริง (ดู `UserStatusTest`)
 - **Breaking (FE):** `PUT /users/{id}/verify` → 404 · `ver` หายจาก user object · patch note `docs/api_patches/2026-11-27-user-status.md`
 - **Tests:** `UserStatusTest` 13 เคส + KU/Google SSO inactive 403 + `AuthTest` register ignore status · full suite **1029 passed (4,430 assertions)**
+
+## 🎟️ ส่วนลดบนบิล userless (walk-in / หน่วยงาน) + fixed ≥ 1 บาท (2026-11-30)
+
+- **ที่มา:** ทดสอบ API บน domain จริง (booking `202611-00224` walk-in, `00225` บิลหน่วยงาน) → ใส่โค้ดแล้ว **HTTP 500** ทั้ง `PUT /bookings/{id}/discount-code`, `PUT /bookings/{id}`, `POST /bookings` + `discount_code` · ตรงกับ finding ที่จดไว้ใน `docs/api_guide.md` (ticket 08/09) ว่า "รอ owner ตัดสิน"
+- **Root cause:** `DiscountService::applyToDraft()` insert `discount_redemptions.user_id = $booking->user_id` แต่ column เป็น `uuid NOT NULL` (migration discount v2.1) — บิลโหมด B/org มี `user_id = null` → QueryException
+- **มติ owner (30/11/26): ให้ใช้โค้ดได้** (ไม่ใช่ 422 reject) — migration `2026_11_30_100000_make_discount_redemptions_user_id_nullable` (FK users คงเดิม · down จะล้มถ้ามีแถว null ค้าง — ตั้งใจไม่ลบ slot ทิ้งเงียบ ๆ)
+- **กติกาโควตา:** บิล userless นับ `max_uses` (โควตารวม) ตามปกติ · **ข้าม `max_uses_per_user`** — ห้ามนับด้วย `where('user_id', null)` (Eloquent แปลงเป็น `whereNull` → บิล userless ทุกใบจะแชร์โควตาต่อคนก้อนเดียว)
+- **ข้อสังเกตที่ยังไม่แก้:** attach/switch user ภายหลัง (`PUT /bookings/{id}` ticket 07) **ไม่ย้าย** `user_id` ของ redemption ตาม — slot ที่ถืออยู่ยังเป็นของเจ้าของเดิม (หรือ null) จึงไม่ถูกนับเข้าโควตาต่อคนของ user ใหม่ · พฤติกรรมนี้มีอยู่ก่อนแล้วตอน switch A→B
+- **Fixed ≥ 1 (มติเดียวกัน):** `DiscountController` store/update — type `fixed` ต้อง `value ≥ 1` (เดิม `min:0` สร้างโค้ดที่ไม่ลดอะไรเลยได้ เช่น `RGT1127BAD4` บน prod) · `set_room_price` ยังรับ 0 ได้ (ราคาห้อง 0 บาท/คืนมีความหมาย)
+- **Tests:** `DiscountTest` +6 (userless apply / โหมด B create / `PUT /bookings/{id}` / โควตารวม vs ต่อคนของ userless / fixed 0 store+update) — 4 เคส userless ยืนยันว่าได้ 500 เมื่อไม่มี migration

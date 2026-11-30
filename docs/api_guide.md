@@ -5040,6 +5040,8 @@ Accept: application/json
 
 บิล admin/userless (`user_id = null`) ที่ใส่ `discount_code` ตอน create จะโดน **500** — `discount_redemptions.user_id` เป็น NOT NULL แต่บิลไม่มีเจ้าของ (โค้ดเดิมก่อน ticket 09 ก็เป็นแบบนี้ แค่ไม่เคยมีเคสทดสอบ) · ทางเลือก: 422 reject "โค้ดส่วนลดต้องมี user เจ้าของบิล" หรือทำ column nullable + ข้ามโควตา per-user — **ยังไม่แก้ใน ticket นี้** (out of scope)
 
+> ✅ **RESOLVED (30/11/26 — owner เลือก "ให้ใช้โค้ดได้"):** migration `2026_11_30_100000_make_discount_redemptions_user_id_nullable` → บิล userless (walk-in โหมด B / บิลหน่วยงาน) ใส่โค้ดได้ทั้ง 3 ทาง (`PUT /bookings/{id}/discount-code`, `PUT /bookings/{id}`, `POST /bookings` + `discount_code`) · slot เก็บ `user_id = null` · **นับโควตารวม `max_uses` ตามปกติ · ข้าม `max_uses_per_user`** (ไม่มีเจ้าของให้นับ — บิล userless แต่ละใบไม่แชร์โควตาต่อคนกัน) · patch note `docs/api_patches/2026-11-30-discount-userless-fixed-min.md`
+
 ---
 
 *Last updated: 2026-10-22 · KU HOME API v1*
