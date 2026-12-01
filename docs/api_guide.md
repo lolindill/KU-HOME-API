@@ -3227,8 +3227,8 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```
 
 - **ชั้น A** — `booking_confirmations.amount` (บาท, **nullable** — 08/10/26, ≥ 1 ถ้าส่ง): ยอดที่ user แจ้งต่อครั้งส่งสลิป · ไม่แจ้ง = null → verify บิล **`full`** ถือเป็น "จ่ายครบ" (**เขียน ledger ยอดคงค้าง + `is_paid` ตามสูตร — 22/10/26**) · บิล **`deposit`** ยังไม่เขียน ledger + ไม่แตะ `is_paid` (ไม่เดายอดงวด)
-- **ชั้น B** — ภาพรวมจ่ายแล้ว/ค้าง **derive จาก ledger ล้วน ไม่มี column** — `payments` = ledger เดียวของ "เงินที่เข้าจริง" · **เขียนได้ 3 จุดเท่านั้น:** ① `PUT /booking-confirmations/{id}/verify` (สลิปผ่าน) ② `POST /front-desk/{id}/payment` (เงินสด) ③ `POST /payments` (mock QR)
-- **`is_paid`** = `SUM(payments) ≥ total_amount + charges_total` — "จ่ายครบ" เท่านั้น (💸 15/10/26 — `charges_total` (Σ `additional_charges`) append มากับ booking ทุก response เสมอ · deposit งวดแรกผ่าน ≠ is_paid) · ตั้งจริงตอน verify / recordPayment / QR · สร้าง/แก้/ลบ charge → recompute อัตโนมัติ (`Booking::syncIsPaid()`)
+- **ชั้น B** — ภาพรวมจ่ายแล้ว/ค้าง **derive จาก ledger ล้วน ไม่มี column** — `payments` = ledger เดียวของ "เงินที่เข้าจริง" · **เขียนได้ 3 จุดเท่านั้น (อัปเดต 01/12/26):** ① `PUT /booking-confirmations/{id}/verify` (สลิปผ่าน) ② `POST /front-desk/{id}/payment` (เงินสด/เคาน์เตอร์) ③ `POST /bookings/{id}/confirm` แบบ **instant-verify** — admin ส่งสลิปบิล `deferred` (06/11/26) หรือ admin/staff ส่งสลิปบนบิล `paid`/`confirmed` (16/11/26) และแจ้ง `amount` · ~~`POST /payments` (mock QR)~~ **ถูกลบแล้ว (11/11/26)** — เรียกจะได้ `404`
+- **`is_paid`** = `SUM(payments) ≥ total_amount + charges_total` — "จ่ายครบ" เท่านั้น (💸 15/10/26 — `charges_total` (Σ `additional_charges`) append มากับ booking ทุก response เสมอ · deposit งวดแรกผ่าน ≠ is_paid) · ตั้งจริงตอน verify / recordPayment / confirm แบบ instant-verify · สร้าง/แก้/ลบ charge → recompute อัตโนมัติ (`Booking::syncIsPaid()`)
 - **`expected_amount`** (ยอดต้องชำระ ณ ตอนนี้ — ใช้ใน confirm/verify/pending list) = `paid_amount === 0 && payment_type === 'deposit' ? deposit_amount : outstanding_amount`
 - **Check-in ไม่มี hard guard เรื่องเงิน** — เข้าพักได้แม้ยอดค้าง (การตามเก็บเป็นกระบวนการ ไม่ใช่ระบบบล็อก) · **Check-out มี guard ชำระครบ** (`paid ≥ total_amount + charges_total` ไม่ครบ → 400) — **ยกเว้นบิล `deferred`** (2026-11-06 — checkout ทั้งที่ยอดค้างได้ ดูหัว check-out endpoint)
 - **deadline / cleanup:** ทุก type ใช้ `payment_deadline` 15 นาทีเหมือนกัน — แต่ draft `deferred` **ยกเว้น `CleanupExpiredDrafts`** และ **ยึด slot ต่อ** จน admin อนุมัติหรือลบ (จุดประสงค์ของ deferred = การันตีห้องให้องค์กรก่อนชำระ)
@@ -3292,37 +3292,9 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 > ⚠️ **DEMO / Not Production-Ready:** Payment & Webhook endpoints below are functional demos. Schema/enum values (`status`) may change when the real payment gateway is integrated.
 > 🌟 **Refactor (19/08/26)**: `payment_method` ถูกลบออกจากทุก flow แล้ว — การชำระเงินเหลือ "ส่งสลิป → รอแอดมินตรวจ" ผ่าน `POST /bookings/{id}/confirm`
 
-### POST `/payments` — Request payment (Admin)
+### ~~POST `/payments`~~ — ❌ ถูกลบแล้ว (11/11/26)
 
-🔒 **Admin only**
-
-Creates a `pending` payment and returns a mock payment URL.
-
-**Request Body:**
-```json
-{
-  "booking_id": "booking-uuid"
-}
-```
-
-**Response `200`:**
-```json
-{
-  "status": "success",
-  "message": "Payment request created",
-  "payment_id": "payment-uuid",
-  "amount": 2400,
-  "payment_url": "https://gateway.mockbank.com/pay/payment-uuid"
-}
-```
-
-**Response `400`:**
-```json
-{
-  "status": "error",
-  "message": "This booking is already paid."
-}
-```
+> 🗑️ **REMOVED (2026-11-11, api-route-hygiene zero-risk package)** — route mock payment gateway นี้ถูกถอดออกแล้ว เรียกจะได้ `404` · เงินเข้าระบบได้ผ่าน `POST /bookings/{id}/confirm` (ส่งสลิป) → `PUT /booking-confirmations/{id}/verify` หรือ `POST /front-desk/{bookingId}/payment` (เคาน์เตอร์) เท่านั้น
 
 ---
 
@@ -3484,64 +3456,152 @@ Creates a `pending` payment and returns a mock payment URL.
 
 ## Dashboard / Housekeeping
 
-> All endpoints in this section are **Admin only**.
+> 🧹 **(อัปเดต 01/12/26 — แก้ doc drift)** หมวดนี้เดิมอธิบาย `GET /dashboard/cleaning-tasks` + `PUT /dashboard/cleaning-tasks/{roomId}` ซึ่ง**ไม่มีในระบบแล้ว** (ถูกแทนด้วยชุด `/dashboard/tasks*` ตั้งแต่ Phase A refactor 15/07/26) — เรียก URL เดิมจะได้ `404`
+>
+> - งานแม่บ้านอ้างอิงด้วย **`task_id` เสมอ** (ไม่ใช่ `room_id`) · `{id}` บังคับรูปแบบ UUID
+> - **ไม่มี WebSocket** — dashboard ใช้ polling (มติ owner 2026-09-23 — ถาวร)
+> - งานที่ระบบสร้างอัตโนมัติ: `checkout` / `checkout_then_in` ตอน check-out รายห้อง และตอน change-room ห้องเก่า · `daily` ตอนเช็คอิน/ย้ายเข้าห้อง `dirty` · `pre_checkin` + `daily` จาก daily room maintenance — นอกนั้น admin สร้างเองผ่าน `POST /dashboard/tasks`
 
-### GET `/dashboard/cleaning-tasks` — List housekeeping tasks
+| Endpoint | Method | สิทธิ์ | หน้าที่ |
+|---|---|---|---|
+| `/dashboard/tasks` | `GET` | `admin` | รายการงานทั้งหมด (+ filter) |
+| `/dashboard/tasks` | `POST` | `admin` | สร้างงานเอง (manual) |
+| `/dashboard/tasks/{id}/assign` | `PUT` | `admin` | มอบหมายงานให้แม่บ้าน (→ `accepted`) |
+| `/dashboard/tasks/unassigned` | `GET` | `admin`, `housekeeping` | งานที่ยังไม่มีคนรับ |
+| `/dashboard/tasks/{id}/accept` | `POST` | `admin`, `housekeeping` | แม่บ้านรับงานเอง (→ `accepted`) |
+| `/dashboard/tasks/{id}/status` | `PATCH` | `admin`, `housekeeping` | เริ่ม/ปิดงาน + tick checklist |
+| `/dashboard/tasks/{id}/photos` | `POST` | `admin`, `housekeeping` | อัปโหลดรูป — ดูหัวข้อ "🧹 Housekeeping Task Photos API (REQ-048)" |
+| `/dashboard/tasks/{id}/photos` | `GET` | `admin`, `housekeeping` | ดูรูป — ดูหัวข้อเดียวกัน |
+
+**State machine (`HousekeepingTask::transitionStatus()`):** `unassigned → accepted → in_progress → done` — `done` = terminal (ล็อก แก้ต่อไม่ได้) · ข้ามได้: `unassigned → in_progress` (admin เท่านั้นในทางปฏิบัติ) และ `accepted → done` · transition ผิดลำดับ → `422` (`Invalid task status transition from 'x' to 'y'.`) · ทุก transition เขียน audit log (`status_change_logs`, `entity_type = housekeeping_task`)
+
+**Task object (shape เดียวกันทุก endpoint):**
+```json
+{
+  "task_id": "task-uuid",
+  "room_id": "room-uuid",
+  "room_number": "101",
+  "room_type": "Deluxe",
+  "task_type": "checkout",
+  "task_status": "accepted",
+  "assigned_to": "user-uuid",
+  "assignee_name": "Maid A",
+  "notes": null,
+  "scheduled_for": "2026-12-01",
+  "requested_at": "2026-12-01 10:30",
+  "accepted_at": "2026-12-01 10:45",
+  "completed_at": null
+}
+```
+> `task_type` = `pre_checkin` | `checkout` | `checkout_then_in` | `daily` | `monthly` | `group` · `task_status` = `unassigned` | `accepted` | `in_progress` | `done` · `room_type` = `name_en` ของประเภทห้อง (`"N/A"` ถ้าไม่มี) · `scheduled_for`/`accepted_at`/`completed_at` เป็น `null` ได้
+
+---
+
+### GET `/dashboard/tasks` — List all tasks
 
 🔒 **Admin only**
 
-Returns tasks with status `pending` or `in_progress`.
+**Query Params (optional):** `status` (เช่น `unassigned`, `done`) · `type` (= `task_type`) — เรียงเก่า → ใหม่ (`created_at asc`)
 
 **Response `200`:**
 ```json
 {
   "status": "success",
   "message": "Housekeeping tasks fetched successfully",
-  "pending_tasks": 3,
-  "tasks": [
-    {
-      "task_id": "task-uuid",
-      "room_number": "101",
-      "room_type": "Standard",
-      "task_status": "pending",
-      "notes": "Auto-generated from Check-out",
-      "requested_at": "2026-06-19 10:30"
-    }
-  ]
+  "total_tasks": 3,
+  "tasks": [ { "task_id": "task-uuid", "...": "Task object" } ]
 }
 ```
 
 ---
 
-### PUT `/dashboard/cleaning-tasks/{roomId}` — Update cleaning status
+### POST `/dashboard/tasks` — Create task (manual)
 
 🔒 **Admin only**
 
-**Path Params:** `roomId` (UUID)
-
 **Request Body:**
-```json
-{
-  "status": "done",
-  "verified_by": "admin-uuid"
-}
-```
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `room_id` | uuid | ✅ | ต้องมีอยู่ใน `rooms` |
+| `task_type` | string | ❌ | `pre_checkin` \| `checkout` \| `checkout_then_in` \| `daily` \| `monthly` \| `group` (default `daily`) |
+| `notes` | string | ❌ | |
+| `scheduled_for` | date | ❌ | `YYYY-MM-DD` |
 
-**Allowed `status` values:** `in_progress`, `done`
+**Response `201`:** `{ "status": "success", "message": "...", "task": { Task object, "task_status": "unassigned" } }`
 
-> When `status: "done"`, the room is automatically transitioned to `available`.
+**Errors:** `422` ห้องนี้มีงานที่ยังไม่ปิด (`unassigned`/`accepted`/`in_progress`) อยู่แล้ว — ต้องปิดงานเดิมก่อน · `422` validation
+
+---
+
+### PUT `/dashboard/tasks/{id}/assign` — Assign task to housekeeper
+
+🔒 **Admin only**
+
+**Request Body:** `{ "assigned_to": "user-uuid" }` (required, ต้องมีอยู่ใน `users`)
+
+ตั้ง `assigned_to` + `accepted_at` แล้วพางาน `unassigned → accepted` ตรง ๆ (แม่บ้านไม่ต้องกด accept ซ้ำ)
+
+**Response `200`:** `{ "status": "success", "message": "...", "task": { Task object } }`
+
+**Errors:** `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `unassigned` (assign ซ้ำ / งานเริ่มไปแล้ว)
+
+---
+
+### GET `/dashboard/tasks/unassigned` — List unassigned tasks
+
+🔒 **Admin, Housekeeping**
 
 **Response `200`:**
 ```json
 {
   "status": "success",
-  "message": "Housekeeping status updated successfully!",
-  "task_id": "task-uuid",
-  "new_task_status": "done",
-  "room_id": "room-uuid",
+  "message": "Unassigned tasks fetched successfully",
+  "total_unassigned": 2,
+  "tasks": [ { "task_id": "task-uuid", "...": "Task object" } ]
+}
+```
+
+---
+
+### POST `/dashboard/tasks/{id}/accept` — Accept task
+
+🔒 **Admin, Housekeeping**
+
+ไม่มี body — ตั้ง `assigned_to` = ผู้เรียก แล้วพางาน `unassigned → accepted`
+
+**Response `200`:** `{ "status": "success", "message": "...", "task": { Task object } }`
+
+**Errors:** `403` แม่บ้านรับงานที่ถูกมอบให้คนอื่นแล้ว · `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `unassigned`
+
+---
+
+### PATCH `/dashboard/tasks/{id}/status` — Update task status / checklist
+
+🔒 **Admin, Housekeeping** (แม่บ้านแก้ได้เฉพาะงานที่ `assigned_to` = ตัวเอง — คนอื่น `403`)
+
+**Request Body:**
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | string | เมื่อไม่ส่ง checklist | `in_progress` \| `done` |
+| `cleaning_check_1` | boolean | ❌ | checklist ข้อ 1 (ห้องน้ำ) |
+| `cleaning_check_2` | boolean | ❌ | checklist ข้อ 2 (เครื่องนอน/ผ้า) |
+| `cleaning_check_3` | boolean | ❌ | checklist ข้อ 3 (พื้น + ขยะ) |
+
+> ส่ง checklist ล้วน (ไม่มี `status`) = บันทึกประกอบเท่านั้น ไม่เปลี่ยนสถานะงาน — รายละเอียดดูหัวข้อ "5. Housekeeping Task Checklist Tick"
+
+เมื่อ `status: "done"` → ห้องที่อยู่สถานะ `checkout_makeup` / `dirty` / `prep_checkin` จะถูกเปลี่ยนเป็น `available` อัตโนมัติ (ห้อง `occupied` คงเดิม)
+
+**Response `200`:**
+```json
+{
+  "status": "success",
+  "message": "งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้วค่ะ 💖",
+  "task": { "task_id": "task-uuid", "task_status": "done", "...": "Task object" },
   "new_room_status": "available"
 }
 ```
+
+**Errors:** `403` ไม่ใช่งานของแม่บ้านคนนี้ · `404` ไม่พบงาน · `422` transition ไม่ถูกต้อง (เช่นแก้งาน `done`) หรือ validation
 
 ---
 
@@ -3998,7 +4058,8 @@ Returns tasks with status `pending` or `in_progress`.
 | Validate Discount (preview) 🎟️ | ❌ | ✅ | ✅ |
 | Apply/Remove Discount Code (draft) 🎟️ | ❌ | owner | ✅ |
 | Discounts Admin CRUD / Toggle 🎟️ | ❌ | ❌ | ✅ |
-| Dashboard/Housekeeping| ❌     | ❌    | ✅    |
+| Dashboard/Housekeeping (list/create/assign) | ❌ | ❌ | ✅ |
+| Dashboard/Housekeeping (unassigned/accept/status/photos) | ❌ | ❌ | ✅ + role `housekeeping` (งานของตัวเอง) |
 | Payment Webhook       | ✅     | ✅    | ✅    |
 
 ---
@@ -4009,8 +4070,7 @@ These endpoints exist but are **not production-ready**:
 
 | Endpoint / Module                   | Status                          |
 |-------------------------------------|---------------------------------|
-| `POST /payments`                    | 🚧 Demo (mock gateway)          |
-| `POST /payment/webhook`             | 🚧 Demo (signature verify TBD)  |
+| `POST /payment/webhook`             | ❄️ ตอบ `410 Gone` เสมอ (signature verify TBD) |
 | `POST /front-desk/{id}/payment`     | ⚠️ Demo record-payment (admin)  |
 | Receipt model / auto-generation     | ⚠️ Demo (tied to payment flow)  |
 
@@ -4100,6 +4160,7 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
   Content-Disposition: attachment; filename=report.xlsx; filename*=UTF-8''<url_encoded_filename>
   Cache-Control: max-age=0
   ```
+- **🖨️ PDF export (18/11/26):** ทุก route เดิมรับ `?format=pdf` (default `xlsx` — ไม่มี route ใหม่) → `Content-Type: application/pdf` + ชื่อไฟล์ `.pdf` · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun, ทุกหน้าซ้ำแถว title/filter/header) · `format` ค่าอื่น → `422` `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้นค่ะ"}` · ⚠️ ห้ามส่ง `Accept: application/pdf` (โดน `RequireJsonAccept` → `406`) — ส่ง `Accept: application/json` หรือ `*/*` แล้วรับ body เป็น blob · รายละเอียดเต็มดู [`report_guide.md`](./report_guide.md) หัวข้อ 1
 - **สิทธิ์การเข้าถึง (Authorization):**
   - ทุกรายงานเข้าถึงได้โดยผู้ใช้สิทธิ์ `admin` และ `staff`
   - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2`
@@ -4109,7 +4170,8 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
   - `403 Forbidden` — ผู้ใช้ไม่มีสิทธิ์เข้าถึงรายงาน (`{"status":"error","message":"คุณไม่มีสิทธิ์เข้าถึงรายงานนี้ค่ะ"}`)
   - `404 Not Found` — ไม่พบ slug รายงานที่ระบุในระบบ (`{"status":"error","message":"ไม่พบรายงานที่ระบุค่ะ"}`)
   - `422 Unprocessable Content` — พารามิเตอร์ไม่ผ่านเงื่อนไขการตรวจสอบตาม `filterRules()` ของรายงานนั้นๆ (เช่น ไม่ได้ระบุวันที่, รูปแบบวันที่ผิด, หรือช่วงวันที่เกินเพดาน 366 วัน)
-  - `500 Internal Server Error` — เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ โดยจะตอบกลับ generic message และบันทึกรายละเอียดลงใน error log
+  - `422` 🖨️ — `?format=` ไม่ใช่ `xlsx`/`pdf`
+  - `500 Internal Server Error` — เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ โดยจะตอบกลับ generic message และบันทึกรายละเอียดลงใน error log (🩺 25/11/26: error ตอนสร้าง PDF ตอบเป็น JSON นี้เสมอ — FE ที่รับเป็น blob ต้องเช็ค status/`Content-Type` ก่อนบันทึกไฟล์)
 
 #### ตารางรายละเอียดรายงานทั้ง 15 ฉบับ (`GET /api/v1/reports/{slug}/export`)
 
@@ -4390,6 +4452,8 @@ Accept: application/json
 
 ## API Documentation Handoff — Ticket 03 (Front Desk Staff Role / REQ-031)
 
+> 🗄️ **บันทึกประวัติ (14/10/26) — ห้ามใช้เป็น reference ของ URL:** route `POST /front-desk/{bookingId}/check-in` และ `POST /front-desk/{bookingId}/check-out` (ระดับบิล) ในส่วนนี้**ถูกถอดออกแล้วตั้งแต่ 06/11/26** (เรียกจะได้ `404`) — ใช้ `POST /front-desk/{bookingId}/rooms/{bookingRoomId}/check-in|check-out` (รายห้อง, `admin`+`staff`) แทน ดูหมวด [Front Desk Operations](#front-desk-operations) · สิทธิ์ของ `assign-rooms` / `payment` / `walk-in` / `mark-no-show` ในตารางด้านล่างยังตรงกับปัจจุบัน
+
 เอกสารส่งมอบสำหรับผู้จัดการเพื่อนำไปผนวกเข้ากับ `docs/api_guide.md` หลังปิด Ticket 03
 
 ---
@@ -4401,8 +4465,8 @@ Accept: application/json
 | Endpoint | Method | สิทธิ์เดิม (Before) | สิทธิ์ใหม่ (After) | เหตุผล |
 |---|---|---|---|---|
 | `/bookings/{bookingId}/assign-rooms` | `PUT` | `admin` (or owner) | `admin`, `staff` (or owner) | เพื่อให้เจ้าหน้าที่หน้าฟร้อนสามารถจัดสรรห้องอัตโนมัติตาม cluster allocator ได้ทันทีเมื่อผู้เข้าพักมาถึง |
-| `/front-desk/{bookingId}/check-in` | `POST` | `admin` | `admin`, `staff` | REQ-031 รับเช็คอินผู้เข้าพักได้ตลอด 24 ชม. |
-| `/front-desk/{bookingId}/check-out` | `POST` | `admin` | `admin`, `staff` | REQ-031 รับเช็คเอาต์ผู้เข้าพักและ trigger งานแม่บ้าน (housekeeping task) อัตโนมัติ |
+| ~~`/front-desk/{bookingId}/check-in`~~ → `/front-desk/{bookingId}/rooms/{bookingRoomId}/check-in` (06/11/26) | `POST` | `admin` | `admin`, `staff` | REQ-031 รับเช็คอินผู้เข้าพักได้ตลอด 24 ชม. |
+| ~~`/front-desk/{bookingId}/check-out`~~ → `/front-desk/{bookingId}/rooms/{bookingRoomId}/check-out` (06/11/26) | `POST` | `admin` | `admin`, `staff` | REQ-031 รับเช็คเอาต์ผู้เข้าพักและ trigger งานแม่บ้าน (housekeeping task) อัตโนมัติ |
 | `/front-desk/{bookingId}/payment` | `POST` | `admin` | `admin`, `staff` | จำเป็นอย่างยิ่งในการเคลียร์ยอดค้างชำระหน้าเคาน์เตอร์ก่อนเช็คอิน หรือค่าใช้จ่ายเพิ่มเติมก่อนเช็คเอาต์ |
 | `/front-desk/walk-in` | `POST` | `admin` | `admin` (คงเดิม) | การเปิดห้อง walk-in นอกระบบยังคงสงวนไว้สำหรับระดับบริหาร/Admin |
 | `/front-desk/{bookingId}/mark-no-show` | `POST` | `admin` | `admin` (คงเดิม) | การตัด no-show และริบมัดจำยังคงเป็นอำนาจของ Admin |
@@ -4476,8 +4540,8 @@ Accept: application/json
 #### 3. การปรับเปลี่ยนและจัดห้องพักด้วยตนเองโดยผู้ดูแลระบบ (Manual Override)
 - การทำงานอัตโนมัตินี้ไม่กระทบต่อฟังก์ชันการจัดห้องและย้ายห้องของผู้ดูแลระบบ:
   - `PUT /api/v1/bookings/{bookingId}/assign-rooms` ยังคงสามารถเรียกใช้งานเพื่อจัดห้องพักใหม่ได้
-  - `PUT /api/v1/bookings/{bookingId}/rooms/{bookingRoomId}` สามารถแก้ไขเปลี่ยนห้องพัก (`room_id`) ได้
-  - `POST /api/v1/frontdesk/bookings/{id}/check-in` สามารถส่ง `assigned_rooms` เพื่อสลับหรือระบุห้องพักใหม่ในขณะทำการเช็คอินได้ตามปกติ
+  - ~~`PUT /api/v1/bookings/{bookingId}/rooms/{bookingRoomId}` แก้ `room_id`~~ (อัปเดต 01/12/26: PUT BR **ไม่ใช่ช่องทางเปลี่ยน `room_id`** — โหมด 2 ส่ง `room_id` มาได้ `422` ชี้ไป change-room) → เปลี่ยนเลขห้องที่จัดไว้ใช้ `POST /api/v1/front-desk/{bookingId}/rooms/{bookingRoomId}/change-room` (รองรับ BR `draft`/`confirmed` ที่มีห้อง + `checked_in`)
+  - ~~`POST /api/v1/frontdesk/bookings/{id}/check-in` + `assigned_rooms`~~ (อัปเดต 01/12/26: route นี้ไม่มีแล้ว) → `POST /api/v1/front-desk/{bookingId}/rooms/{bookingRoomId}/check-in` ส่ง `room_id` (nullable — ไม่ส่ง = ใช้ห้องที่ผูกไว้) เพื่อระบุ/สลับห้องตอนเช็คอินรายห้อง
 
 
 ---

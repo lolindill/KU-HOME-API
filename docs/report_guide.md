@@ -1,8 +1,8 @@
-# 📊 Report Guide — พารามิเตอร์รายงาน Excel 15 ฉบับ (KU HOME API)
+# 📊 Report Guide — พารามิเตอร์รายงาน Excel / PDF 15 ฉบับ (KU HOME API)
 
 > คู่มือเฉพาะทาง **query parameters** ของ `GET /api/v1/reports/{slug}/export` ทั้ง 15 ฉบับ
 > (ภาพรวมระบบ/สถาปัตยกรรม ดูที่ [`docs/api_guide.md`](./api_guide.md) หัวข้อ "📊 Reports & Additional Charges" · spec เดิม `wayfinder/excel-reports` §4)
-> อัปเดตล่าสุด: 26/10/26 — ตรวจสอบตรงจาก `filterRules()` ของ `app/Services/ReportExcel/Data/*` จริงทุกตัว
+> อัปเดตล่าสุด: 01/12/26 — เพิ่ม 🖨️ PDF export (`?format=pdf`, 18/11/26) · พารามิเตอร์รายฉบับตรวจจาก `filterRules()` ของ `app/Services/ReportExcel/Data/*` (26/10/26)
 
 ---
 
@@ -15,7 +15,8 @@
 | Auth | `Authorization: Bearer <sanctum-token>` (อายุ 8 ชม.) |
 | สิทธิ์ | `admin` + `staff` ทุกใบ · `housekeeping` เพิ่มได้เฉพาะ `housekeeping`, `housekeeping-v2` |
 | Throttle | `10,1` (10 request/นาที) — เกิน → `429` |
-| Response สำเร็จ | stream ไฟล์ `.xlsx` ทันที (`Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment`) — ไม่มี JSON ตอนสำเร็จ |
+| รูปแบบไฟล์ 🖨️ | `?format=xlsx` (default — ไม่ส่งก็ได้) หรือ `?format=pdf` (18/11/26) — ใช้ได้กับทั้ง 15 ฉบับ บน route เดิม (ไม่มี route ใหม่) · ค่าอื่น → `422` |
+| Response สำเร็จ | stream ไฟล์ทันที ไม่มี JSON ตอนสำเร็จ · **xlsx:** `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` · **pdf:** `Content-Type: application/pdf` · ทั้งคู่ `Content-Disposition: attachment` ชื่อไฟล์ไทยตามช่วง filter (นามสกุลตาม format) |
 
 ### 1.1 กติกาพารามิเตอร์ที่ใช้ร่วมกัน
 
@@ -25,7 +26,8 @@
 - **พารามิเตอร์ enum (nullable):** ไม่ส่ง = ใช้ค่า default · ส่งค่านอกชุดที่อนุญาต = `422`
 - **ค่า enum ภาษาไทยมีเว้นวรรค/วงเล็บ** (เช่น `สลิป (โอน/QR)`) — ต้อง **URL-encode** ใน query string
 - **พารามิเตอร์ string filter (`room_type`, `category`, `agency_code`):** เทียบ **exact match แบบ case-sensitive** (`WHERE =`) ไม่ใช่ LIKE · max 100 ตัวอักษร · ส่งค่าคลุมเครือเช่น `ทุกประเภท`/`ทั้งหมด`/`all` = ระบบข้าม filter (เท่ากับไม่ส่ง)
-- **Accept header (global middleware `RequireJsonAccept`):** ห้ามส่ง `Accept: text/html` → `406` · ไม่ส่ง = ระบบ default เป็น `application/json` ให้เอง · response สำเร็จเป็น xlsx เสมอไม่ว่า Accept ใด (ภายในชุดที่ยอมรับ)
+- **Accept header (global middleware `RequireJsonAccept`):** ห้ามส่ง `Accept: text/html` → `406` · ไม่ส่ง = ระบบ default เป็น `application/json` ให้เอง · ชนิดไฟล์ตัดสินด้วย `?format=` เท่านั้น ไม่ใช่ Accept — **ห้ามส่ง `Accept: application/pdf`** (ไม่มี JSON/wildcard → `406`) ให้ส่ง `Accept: application/json` หรือ `*/*` แล้วอ่าน body เป็น blob
+- **🖨️ `format` (18/11/26):** ไม่สนตัวพิมพ์ (`PDF` = `pdf`) · ตรวจ **หลัง** filter อื่น → ถ้า filter ผิดด้วยจะได้ 422 ของ filter ก่อน · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun) และทุกหน้าซ้ำแถว title + filter + header · freeze pane/AutoFilter ไม่มีใน PDF (เป็น feature หน้าจอ Excel)
 
 ### 1.2 Error Contract (เฉพาะจุดที่เกี่ยวกับพารามิเตอร์)
 
@@ -36,7 +38,8 @@
 | `403` | role ไม่อยู่ในสิทธิ์ของรายงาน (เช่น housekeeping ขอ inbyte ทั่วไป) | `{"status":"error","message":"คุณไม่มีสิทธิ์เข้าถึงรายงานนี้ค่ะ"}` |
 | `406` | ส่ง `Accept` ที่ไม่ยอมรับ JSON (เช่น `text/html`) | `{"status":"error","message":"Accept: application/json is required for all /api/* requests. 🥺"}` |
 | `429` | เกิน throttle `10,1` | Laravel throttle มาตรฐาน |
-| `500` | error ฝั่ง server (generic message + `Log::error`) | `{"status":"error","message":"เกิดข้อผิดพลาดในการสร้างรายงาน กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭"}` |
+| `422` 🖨️ | `?format=` ไม่ใช่ `xlsx`/`pdf` | `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้นค่ะ"}` |
+| `500` | error ฝั่ง server (generic message + `Log::error`) — 🩺 (25/11/26) error ตอนสร้าง PDF ก็ตอบเป็น JSON นี้เสมอ (เดิมบางกรณีหลุดเป็นหน้า HTML) → FE ที่โหลดเป็น blob ต้องเช็ค `Content-Type` / status ก่อนบันทึกไฟล์ | `{"status":"error","message":"เกิดข้อผิดพลาดในการสร้างรายงาน กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭"}` |
 
 ตัวอย่าง 422 (ขาด `date`):
 
