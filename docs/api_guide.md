@@ -2441,6 +2441,21 @@ Preview a discount code and check live quota remaining without side effects (doe
   }
 }
 ```
+> `*_max` / `*_remaining` = `null` เมื่อโค้ดไม่จำกัดโควตานั้น · `per_user_*` นับของ**ผู้ล็อกอินที่เรียก** (ถ้า admin preview ให้บิลของคนอื่น ตัวเลขนี้ไม่ใช่ของเจ้าของบิล — ตัวจริงตรวจตอน apply)
+
+**Error responses (อัปเดต doc 01/12/26):** `401` ยังไม่ล็อกอิน · `429` เกิน throttle · `422` validation (`code` ขาด / `check_out` ไม่หลัง `check_in`) แบบ Laravel `errors` · `422` business rule — body `{"status":"error","message":"..."}`:
+
+| สาเหตุ | `message` |
+|---|---|
+| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบค่ะ 🔎` |
+| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้วค่ะ 🙅♀️` |
+| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
+| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง Y-m-d H:i)` |
+| ช่วงเข้าพักไม่อยู่ใน `stay_from`–`stay_until` | `ช่วงเข้าพักไม่อยู่ในเขตของโค้ดค่ะ (พักได้ Y-m-d ถึง Y-m-d) 📅` |
+| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้วค่ะ` |
+| โควตาต่อคนหมด | `นายท่านใช้โค้ด {CODE} ครบโควตาต่อคนแล้วค่ะ ({max} ห้อง)` |
+
+> 📅 ช่วงเข้าพักถูกตรวจ**เฉพาะเมื่อ**ส่งทั้ง `check_in` และ `check_out` มา และโค้ดตั้ง `stay_from`/`stay_until` ไว้ — ส่งมาไม่ครบคู่ = ข้ามการตรวจนี้ · preview ผ่าน ≠ apply ผ่านแน่นอน (apply ยังตรวจ room type รายห้อง + โควตา K ห้อง)
 
 ---
 
@@ -2450,7 +2465,33 @@ Preview a discount code and check live quota remaining without side effects (doe
 
 Lookup discount information by code name (case-insensitive) or UUID without requiring an active booking.
 
-**Response `200`:**
+> ⚠️ **Response shape ขึ้นกับ role (อัปเดต doc 01/12/26 — โค้ดเป็นแบบนี้ตั้งแต่ 07/09/26):**
+> - **`admin`** → `discount` = Discount object **เต็ม** (เหมือน `POST /discounts/validate`) และเห็นโค้ดที่ปิดใช้งานแล้วด้วย
+> - **role อื่นทุก role** → `discount` = **safe subset** 10 field เท่านั้น (ตัวอย่างด้านล่าง) — **ไม่มี** `room_type_ids`, `max_uses`, `max_uses_per_user`, `is_active`, `created_at`, `updated_at` · โค้ดที่ปิดใช้งาน (`is_active = false`) → **`404`** เหมือนไม่มีโค้ดนี้
+> - ถ้า FE ต้องรู้โควตาคงเหลือหรือดูว่าโค้ดใช้ได้จริงไหม ให้ใช้ `POST /discounts/validate` แทน
+
+**Response `200` (non-admin — safe subset):**
+```json
+{
+  "status": "success",
+  "message": "ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨",
+  "discount": {
+    "id": "9d1f3c2e-4b6a-7d8e-9f0a-1b2c3d4e5f6a",
+    "code": "SUPER50",
+    "type": "percent",
+    "value": 50,
+    "start_date": "2026-09-01T00:00:00.000000Z",
+    "end_date": "2026-09-30T23:59:59.000000Z",
+    "usable_from": "2026-09-01T00:00:00.000000Z",
+    "usable_until": "2026-09-30T23:59:59.000000Z",
+    "stay_from": "2026-09-01",
+    "stay_until": "2026-12-20"
+  }
+}
+```
+> `start_date` / `end_date` = alias ของ `usable_from` / `usable_until` (ISO string, `null` ถ้าไม่ได้ตั้ง) — ค่าเดียวกัน ใช้คู่ไหนก็ได้
+
+**Response `200` (admin — full object):**
 ```json
 {
   "status": "success",
@@ -2474,9 +2515,9 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 }
 ```
 
-**Error responses:** `401` (Unauthenticated) · `404` (Not Found)
+**Error responses:** `401` (Unauthenticated) · `404` (ไม่พบโค้ด — หรือโค้ดถูกปิดใช้งาน กรณีผู้เรียกไม่ใช่ admin): `{"status":"error","message":"ไม่พบโค้ดส่วนลด {code} ค่ะ 🔎"}`
 
-> 🎯 **`room_type_ids`** — `null` = ใช้ได้ทุก room type · array ของ UUID = จำกัดเฉพาะ room type นั้น (eligibility ตรวจราย `booking_room` ตอน apply — รายละเอียดดูหัวข้อ Discount Management Endpoints)
+> 🎯 **`room_type_ids`** (เฉพาะ response ของ admin) — `null` = ใช้ได้ทุก room type · array ของ UUID = จำกัดเฉพาะ room type นั้น (eligibility ตรวจราย `booking_room` ตอน apply — รายละเอียดดูหัวข้อ Discount Management Endpoints)
 
 ---
 
@@ -2495,7 +2536,23 @@ Applies or swaps a discount code on an existing `draft` booking. Holds quota slo
 
 > 🛡️ **Validation (2026-08-27):** missing/empty `code` → **`422`** standard Laravel validation errors (`{"message":..., "errors": {"code": [...]}}`) — ไม่ใช่ 500. Non-owner → `403`, non-draft booking → `422`.
 
-**Error responses:** `401` (ยังไม่ล็อกอิน) · `403` (ไม่ใช่เจ้าของ/admin) · `404` (ไม่พบ booking) · `422` (validation / โค้ดหมดอายุ / ปิดใช้งาน / โควตาไม่พอ / ไม่มีห้อง eligible / สถานะไม่ใช่ draft)
+> 🏛️ **บิลไม่มีเจ้าของ (walk-in โหมด B / บิลหน่วยงาน — 30/11/26):** ใส่โค้ดได้แล้ว (เดิม `500`) — รวมถึงใส่ผ่าน `discount_code` ของ `POST /bookings` และ `PUT /bookings/{id}` · บิลแบบนี้ไม่มีเจ้าของ จึงมีแค่ **admin** ที่เรียก endpoint นี้ได้ · นับเฉพาะโควตารวม `max_uses` **ไม่นับ `max_uses_per_user`** · บิลที่มีเจ้าของ: โควตาต่อคนนับที่**เจ้าของบิล** แม้ admin เป็นคนกดใส่โค้ดให้
+
+> 🎯 **All-or-nothing:** ห้อง eligible K ห้อง = ต้องการ K slot — โควตาเหลือไม่พอทั้งชุด → `422` ทั้งคำขอ (ไม่ลดให้บางห้อง) · การ swap โค้ดจะคืน slot ของโค้ดเดิมก่อนนับใหม่
+
+**Error responses:** `401` (ยังไม่ล็อกอิน) · `403` (ไม่ใช่เจ้าของ/admin) · `404` (ไม่พบ booking) · `422` — body `{"status":"error","message":"..."}`:
+
+| สาเหตุ | `message` |
+|---|---|
+| บิลไม่ใช่ `draft` | `ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝` |
+| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบค่ะ 🔎` |
+| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้วค่ะ 🙅♀️` |
+| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
+| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง Y-m-d H:i)` |
+| ไม่มีห้องเข้าเกณฑ์ (room type / ช่วงเข้าพัก) | `ไม่มีห้องในการจองนี้ที่ใช้โค้ด {CODE} ได้ค่ะ 🏨` |
+| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้วค่ะ` |
+| โควตารวมเหลือไม่พอ K ห้อง | `โค้ด {CODE} เหลืออีก {n} slot เท่านั้น (ต้องการ {K} slot) ค่ะ` |
+| โควตาต่อคนไม่พอ | `นายท่านใช้โค้ด {CODE} ครบโควตาต่อคนแล้วค่ะ ({max} ห้อง)` |
 
 > ⚠️ **Frontend contract (2026-08-27):** ถ้า admin **ปิดใช้งานหรือหมดอายุ** (`usable_until`) โค้ดที่ booking ถืออยู่ภายหลัง — hold + ส่วนลดเดิม**ยังค้างอยู่ใน draft** (reprice ไม่ re-validate) แต่การ `PUT .../rooms/*` จะโดน `422` ("โค้ดหมดเขต/ปิดใช้งาน") เพราะ re-apply ใหม่ไม่ผ่าน → ทางออกของ user คือ `DELETE /bookings/{bookingId}/discount-code` ก่อนแก้ไขห้อง
 
@@ -2511,29 +2568,31 @@ Applies or swaps a discount code on an existing `draft` booking. Holds quota slo
     "confirmation": "202608-00001",
     "status": "draft",
     "discount_code": "SUPER50",
-    "total_amount": 260000,
+    "total_amount": 1600,
     "booking_rooms": [
       {
         "id": "...",
         "room_type_id": "...",
         "check_in": "2026-09-10",
         "check_out": "2026-09-12",
-        "room_amount": 400000,
-        "discount_amount": 200000,
-        "amount": 260000,
+        "room_amount": 2400,
+        "discount_amount": 1200,
+        "amount": 1600,
         "addon": {
           "breakfast_enabled": true,
           "breakfast_code": "breakfast_200",
-          "breakfast_price": 60000,
+          "breakfast_price": 400,
           "extra_bed_price": 0,
           "early_checkIn_price": 0,
-          "late_checkOut_price": 0
+          "late_checkOut_price": 0,
+          "...": "addon object เต็มดูหัวข้อ POST /bookings"
         }
       }
     ]
   }
 }
 ```
+> 💰 ตัวอย่าง (แก้หน่วย 01/12/26 — เดิมเป็นตัวเลขยุคสตางค์): ห้อง 1,200 บาท × 2 คืน = `room_amount` 2,400 · `SUPER50` (percent 50) ลด 1,200 · อาหารเช้า 200 × 2 คืน × 1 คน = 400 → `amount` = 2,400 − 1,200 + 400 = **1,600** (integer บาท)
 
 ---
 
@@ -2553,13 +2612,13 @@ Removes the discount code from a `draft` booking, releases held redemption slots
   "booking": {
     "id": "...",
     "discount_code": null,
-    "total_amount": 460000,
+    "total_amount": 2800,
     "booking_rooms": [
       {
         "id": "...",
-        "room_amount": 400000,
+        "room_amount": 2400,
         "discount_amount": 0,
-        "amount": 400000
+        "amount": 2800
       }
     ]
   }
@@ -2585,6 +2644,45 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 | `PATCH` | `/discounts/{id}/toggle` | Toggle `is_active` status |
 
 > ❄️ **Note:** Discounts cannot be deleted (`DELETE` endpoint does not exist) to protect financial audit history. Soft toggle is used instead.
+
+#### Request body — `POST /discounts` / `PUT /discounts/{id}` (อัปเดต doc 01/12/26)
+
+| Field | Type | POST | PUT | กฎ |
+|---|---|---|---|---|
+| `code` | string | ✅ required | optional | max 50 · ระบบแปลงเป็น **UPPERCASE** + trim ให้ · ซ้ำแบบไม่สนตัวพิมพ์ → `422` · PUT: rename ไม่ได้ถ้ามี redemption ผูกอยู่ (ดู Update rules ด้านล่าง) |
+| `type` | string | ✅ required | optional | `percent` \| `fixed` \| `set_room_price` |
+| `value` | integer (บาท / %) | ✅ required | **required เมื่อส่ง `type`** | `percent`: **1–100** · `fixed`: **≥ 1** (🎟️ 30/11/26) · `set_room_price`: **≥ 0** · PUT ที่ส่งแต่ `value` จะตรวจตาม type เดิมของโค้ด |
+| `room_type_ids` | array of uuid \| null | optional | optional | `null`/ไม่ส่ง = ทุก room type · ห้ามซ้ำ · ต้องมีอยู่จริง |
+| `usable_from` | datetime \| null | optional | optional | ช่วงเวลาที่**กดใช้โค้ด**ได้ |
+| `usable_until` | datetime \| null | optional | optional | ต้อง **หลัง** `usable_from` |
+| `stay_from` | date \| null | optional | optional | ช่วง**วันเข้าพัก** — ต้องส่งคู่กับ `stay_until` |
+| `stay_until` | date \| null | optional | optional | `≥ stay_from` — ต้องส่งคู่กับ `stay_from` |
+| `max_uses` | integer \| null | optional | optional | ≥ 1 · `null` = ไม่จำกัด · โควตารวม (นับ slot `held` + `used`) |
+| `max_uses_per_user` | integer \| null | optional | optional | ≥ 1 · `null` = ไม่จำกัด · นับต่อ**เจ้าของบิล** (ไม่ใช่คนกดปุ่ม) · บิลไม่มีเจ้าของไม่นับโควตานี้ |
+
+> `is_active` ไม่รับผ่าน POST/PUT — โค้ดใหม่ active เสมอ เปลี่ยนสถานะได้ทาง `PATCH /discounts/{id}/toggle` เท่านั้น
+
+**Response:** `POST` → `201` · `PUT`/`PATCH toggle` → `200` — ทั้งหมดเป็น `{ "status": "success", "message": "...", "discount": { Discount object เต็ม } }` · validation ไม่ผ่าน → `422` (Laravel `errors`) · `PUT`/`PATCH` ไม่พบ id → `404`
+
+ตัวอย่าง `422` ของ `fixed` ที่ value = 0:
+```json
+{
+  "message": "สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ",
+  "errors": { "value": ["สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ"] }
+}
+```
+
+#### วิธีคิดส่วนลดแต่ละ type (`DiscountService::computeForRoom()`)
+
+คิดราย `booking_room` ที่ eligible จาก**ค่าห้องล้วน** (`room_amount`) เท่านั้น — addon (อาหารเช้า, เตียงเสริม, early/late) ไม่ถูกลด · ส่วนลดไม่มีทางเกินค่าห้อง
+
+| type | `discount_amount` ต่อห้อง | ตัวอย่าง (ห้อง 1,200 บาท × 2 คืน = 2,400) |
+|---|---|---|
+| `percent` | `intdiv(room_amount × value, 100)` (ปัดเศษลง) | value 15 → ลด **360** |
+| `fixed` | `min(value, room_amount)` — **ต่อห้อง** (บิล 3 ห้อง eligible = ลด 3 ครั้ง) | value 500 → ลด **500** |
+| `set_room_price` | `room_amount − min(value × คืน, room_amount)` = ตั้งราคาห้องต่อคืนเป็น `value` (ไม่ขยับราคาขึ้น) | value 800 → ค่าห้องเหลือ 1,600 ลด **800** |
+
+> 🌙 ห้องเขตรายเดือน (admin, ≥ 20 คืน): `percent`/`fixed` คิดจากค่าห้องที่ prorate แล้ว · `set_room_price` ชนะสูตรรายเดือน (net = `value × คืน`) — ดูหัวข้อ Pricing tier v2
 
 > 🔍 **Lookup & Search:**
 > - `GET /discounts?code=SUMMER50` — กรองรายการตามชื่อโค้ดแบบ exact match (Admin only, case-insensitive)
@@ -5108,4 +5206,4 @@ Accept: application/json
 
 ---
 
-*Last updated: 2026-10-22 · KU HOME API v1*
+*Last updated: 2026-12-01 · KU HOME API v1*
