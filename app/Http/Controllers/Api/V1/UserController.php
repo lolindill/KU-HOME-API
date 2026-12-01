@@ -164,7 +164,7 @@ class UserController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'อัปเดตรูปโปรไฟล์เรียบร้อยแล้วค่ะนายท่าน ✨',
+                'message' => 'อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว',
                 'data' => [
                     'id' => $image->id,
                     'file_name' => $image->original_name,
@@ -183,7 +183,7 @@ class UserController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดรูปโปรไฟล์ กรุณาลองใหม่อีกครั้งนะคะ 🥺',
+                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดรูปโปรไฟล์ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -198,7 +198,7 @@ class UserController extends Controller
         if (! $avatar) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบรูปโปรไฟล์ให้ลบค่ะนายท่าน',
+                'message' => 'ไม่พบรูปโปรไฟล์ให้ลบ',
             ], 404);
         }
 
@@ -206,7 +206,7 @@ class UserController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ลบรูปโปรไฟล์เรียบร้อยแล้วค่ะ',
+            'message' => 'ลบรูปโปรไฟล์เรียบร้อยแล้ว',
         ]);
     }
 
@@ -228,7 +228,7 @@ class UserController extends Controller
         if ($validated['status'] === User::STATUS_INACTIVE && $user->id === $request->user()->id) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ปิดบัญชีของตัวเองไม่ได้ค่ะนายท่าน — ให้ผู้ดูแลระบบคนอื่นเป็นคนปิดนะคะ 🥺',
+                'message' => 'ปิดบัญชีของตัวเองไม่ได้ — ให้ผู้ดูแลระบบคนอื่นเป็นคนปิด',
             ], 422);
         }
 
@@ -244,8 +244,8 @@ class UserController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => $validated['status'] === User::STATUS_INACTIVE
-                ? 'ปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้วค่ะ'
-                : 'เปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้วค่ะ',
+                ? 'ปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้ว'
+                : 'เปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้ว',
             'user' => $user->fresh(),
         ]);
     }

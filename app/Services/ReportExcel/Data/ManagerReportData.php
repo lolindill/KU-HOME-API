@@ -65,9 +65,9 @@ class ManagerReportData extends BaseReportData
                         $to = Carbon::parse((string) $value)->startOfDay();
 
                         if ($to->lt($from)) {
-                            $fail('วันที่สิ้นสุด (date_to) ต้องไม่ก่อนวันเริ่ม (date_from) ค่ะ 📅');
+                            $fail('วันที่สิ้นสุด (date_to) ต้องไม่ก่อนวันเริ่ม (date_from)');
                         } elseif ($from->diffInDays($to) > $max) {
-                            $fail("ช่วง From-TO ยาวเกิน {$max} วัน (ไม่เกิน 1 ปี) ค่ะ 📅");
+                            $fail("ช่วง From-TO ยาวเกิน {$max} วัน (ไม่เกิน 1 ปี)");
                         }
                     },
                 ],

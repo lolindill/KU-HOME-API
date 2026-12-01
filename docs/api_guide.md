@@ -183,7 +183,7 @@ Used by `GET /bookings` and `GET /users`:
 ```json
 {
   "status": "error",
-  "message": "อีเมลหรือรหัสผ่านไม่ถูกต้องค่ะ"
+  "message": "อีเมลหรือรหัสผ่านไม่ถูกต้อง"
 }
 ```
 
@@ -191,7 +191,7 @@ Used by `GET /bookings` and `GET /users`:
 ```json
 {
   "status": "error",
-  "message": "บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบค่ะ 🔒"
+  "message": "บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบ"
 }
 ```
 
@@ -372,7 +372,7 @@ Multipart form — field `file`: รูปภาพ `jpeg` / `png` / `jpg` / `we
 ```json
 {
   "status": "success",
-  "message": "อัปเดตรูปโปรไฟล์เรียบร้อยแล้วค่ะนายท่าน ✨",
+  "message": "อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว",
   "data": {
     "id": "image-uuid",
     "file_name": "avatar.png",
@@ -400,7 +400,7 @@ Multipart form — field `file`: รูปภาพ `jpeg` / `png` / `jpg` / `we
 ```json
 {
   "status": "success",
-  "message": "ลบรูปโปรไฟล์เรียบร้อยแล้วค่ะ"
+  "message": "ลบรูปโปรไฟล์เรียบร้อยแล้ว"
 }
 ```
 
@@ -547,7 +547,7 @@ Multipart form — field `file`: รูปภาพ `jpeg` / `png` / `jpg` / `we
 ```json
 {
   "status": "success",
-  "message": "ปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้วค่ะ",
+  "message": "ปิดการใช้งานบัญชีผู้ใช้เรียบร้อยแล้ว",
   "user": { ...user with updated status... }
 }
 ```
@@ -1301,7 +1301,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "ดึงข้อมูลสำเร็จแล้วค่ะนายท่าน! ✨",
+  "message": "ดึงข้อมูลสำเร็จแล้ว",
   "user": "requester-uuid",
   "search_criteria": {
     "term": null,
@@ -1405,8 +1405,8 @@ curl -s -H "Accept: application/json" \
 > ⚠️ **Breaking Change**: การส่ง boolean `true`/`false` จะได้ `422 Unprocessable Content`. ค่า boolean บน booking_room response ถูกยกเลิก — ดูจาก `addon.early_hours` / `addon.late_hours` แทน  
 > 🔧 **(01/09/26)**: รับ alias `addons.early_hours` / `addons.late_hours` (ชื่อ column ใน DB — frontend ส่งมาแบบนี้) แล้ว `early_checkin`/`late_checkout` ชนะเสมอถ้าส่งทั้งคู่. ส่ง `addons` มาแบบ partial (ไม่ส่ง key ไหน) = key นั้น **คงค่าเดิม** จากแถว addon ไม่ reset เป็น 0. ราคาที่ client ส่งมา (`early_checkIn_price` ฯลฯ) ถูก ignore และคิดใหม่ฝั่ง server เสมอ
 > 🛏️ **(04/09/26) Input format = Output format**: เตียงเสริมย้ายเข้า `addons` object — canonical คือ `booking_rooms.*.addons.extra_bed` (ตรงกับ `addon.extra_bed` ตอน response). `booking_rooms.*.extra_beds` (หัวห้อง) ยังส่งได้ในฐานะ **legacy alias** (backward-compat) แต่ถ้าส่งมาทั้งคู่ **canonical ชนะเสมอ**. ราคา (`extra_bed_price`) server คิดจาก `global_rates` เสมอ — client ส่งราคาไม่ได้  
-> 📅 **(16/09/26) Advance Notice Rule**: การจองห้องต้องจองล่วงหน้าอย่างน้อย **2 วัน** (calendar days ใน timezone `Asia/Bangkok`, config: `booking.min_advance_days`) สำหรับผู้ใช้ทุก role ยกเว้น `admin` (admin exempt — สามารถจองสำหรับวันนี้ได้แต่ห้ามเป็นวันในอดีต). กฎนี้บังคับใช้กับทั้ง 4 write paths (`POST /bookings`, `POST /bookings/{id}/rooms`, `PUT /bookings/{id}/rooms/{roomId}`, `PUT /bookings/{id}/rooms`). หากเช็คอินก่อนกำหนดจะได้ HTTP `422 Unprocessable Content` พร้อมข้อความ `"วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ"` (สำหรับ admin หากเลือกวันในอดีตจะได้ `"วันที่เช็คอินต้องไม่เป็นวันในอดีต"`)  
-> 🚪 **(16/09/26) Room Cap Rule**: การจองห้องจำกัดสูงสุด **4 ห้องต่อ 1 booking** (config: `booking.max_rooms_per_booking`) สำหรับผู้ใช้ non-admin (admin exempt — สามารถจองได้มากกว่า 4 ห้อง ตัดสินจาก Sanctum login role เท่านั้น). กฎนี้บังคับใช้ใน (a) การสร้างการจอง (`POST /bookings`) โดยนับจำนวนห้องในอาร์เรย์ `booking_rooms` (ตรวจที่ FormRequest layer) และ (b) การเพิ่มห้องเข้า draft (`POST /bookings/{id}/rooms`) โดยนับห้องเดิมจริงใน booking รวมกับห้องใหม่ที่ขอเพิ่ม (ตรวจที่ controller guard ก่อน `DB::beginTransaction()`). หากเกินเพดานจะได้ HTTP `422 Unprocessable Content` พร้อมข้อความ `"สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ"`
+> 📅 **(16/09/26) Advance Notice Rule**: การจองห้องต้องจองล่วงหน้าอย่างน้อย **2 วัน** (calendar days ใน timezone `Asia/Bangkok`, config: `booking.min_advance_days`) สำหรับผู้ใช้ทุก role ยกเว้น `admin` (admin exempt — สามารถจองสำหรับวันนี้ได้แต่ห้ามเป็นวันในอดีต). กฎนี้บังคับใช้กับทั้ง 4 write paths (`POST /bookings`, `POST /bookings/{id}/rooms`, `PUT /bookings/{id}/rooms/{roomId}`, `PUT /bookings/{id}/rooms`). หากเช็คอินก่อนกำหนดจะได้ HTTP `422 Unprocessable Content` พร้อมข้อความ `"วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน"` (สำหรับ admin หากเลือกวันในอดีตจะได้ `"วันที่เช็คอินต้องไม่เป็นวันในอดีต"`)  
+> 🚪 **(16/09/26) Room Cap Rule**: การจองห้องจำกัดสูงสุด **4 ห้องต่อ 1 booking** (config: `booking.max_rooms_per_booking`) สำหรับผู้ใช้ non-admin (admin exempt — สามารถจองได้มากกว่า 4 ห้อง ตัดสินจาก Sanctum login role เท่านั้น). กฎนี้บังคับใช้ใน (a) การสร้างการจอง (`POST /bookings`) โดยนับจำนวนห้องในอาร์เรย์ `booking_rooms` (ตรวจที่ FormRequest layer) และ (b) การเพิ่มห้องเข้า draft (`POST /bookings/{id}/rooms`) โดยนับห้องเดิมจริงใน booking รวมกับห้องใหม่ที่ขอเพิ่ม (ตรวจที่ controller guard ก่อน `DB::beginTransaction()`). หากเกินเพดานจะได้ HTTP `422 Unprocessable Content` พร้อมข้อความ `"สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล"`
 > 🔄 **(20/10/26) Room Cap amendment — ตัดสินจาก role ผู้ล็อกอินเสมอ**: เดิม (25/09/26, organization-bookings ticket 02) โหมด A admin จองแทน user จะนับ cap จาก role ของ **target user** (user ปลายทางโดน cap 4) — owner ตัดสินใหม่ให้ **cap ใช้ role ของผู้ล็อกอินทุกโหมด** → admin จองแทน user >4 ห้องได้ (draft-dedup/ราคา daily_ku ยังใช้ target ตามเดิม) · non-admin ทุกกรณียังโดน cap 4 เหมือนเดิม
 > ⏱️ **(24/09/26) Draft Lock 15 นาที (REQ-008 — เดิม 24 ชม.)**: สร้าง booking แล้วระบบล็อกห้องไว้ให้ **15 นาที** (config: `booking.payment_deadline_minutes`) เพื่อกรอกข้อมูลและชำระเงิน — เลยกำหนด draft จะ **ไม่กิน slot อีก** (ห้องกลับเป็น "ว่าง" ทันทีใน availability ทุก endpoint ผ่าน `BookingRoom::scopeHoldingSlot()`) และ row จะถูกลบโดย `CleanupExpiredDrafts` (schedule ทุก 5 นาที). การส่งสลิปบน draft ที่หมดเวลา = 422 (`verify_error` ส่งใหม่ได้แม้หมด deadline). **(2026-10-27 fix slot leak / overbooking):** สำหรับบิลที่ container เลย draft แล้ว (`pending`, `verify_error`, `paid`, `confirmed`) ห้อง `draft` จะ**ยึด slot เสมอโดยไม่สน deadline** (เพราะ flow ออนไลน์ verify สลิป / updateStatus ไม่ได้ย้ายสถานะห้อง ห้องจึงค้าง draft ตลอดชีวิตบิล · `complete` ไม่ยึด slot คืนห้องเข้า pool)
 > 🗓️ **(24/09/26) จองรายเดือน / จองเหมา (Long stay — REQ-026/027)**: จองยาวได้ **ไม่จำกัดจำนวนคืน** (ราคา = daily rate × จำนวนคืน) — response `booking_rooms.*` มี field derived ใหม่: `nights` (จำนวนคืน) และ `stay_type`: **`monthly`** (≥ 30 คืน — จองรายเดือน, config `booking.monthly_min_nights`), **`block`** (≥ 21 คืน — จองเหมา ใช้กติกาเดียวกับรายเดือน, config `booking.block_min_nights`), **`daily`** (อื่น ๆ). ใช้โค้ดส่วนลดกับค่าห้องได้ตามปกติ (REQ-026 — ส่วนลดคิดเฉพาะ `room_amount`). 🚧 การชำระแบบมัดจำ/ค้างชำระของ long stay อยู่ระหว่าง design ในแมป `wayfinder/booking-payment-types`
@@ -1550,14 +1550,14 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "error",
-  "message": "มีรายการจองที่รอชำระเงินอยู่ค่ะ กรุณาทำรายการเดิมให้เสร็จสิ้นก่อนนะคะ"
+  "message": "มีรายการจองที่รอชำระเงินอยู่ กรุณาทำรายการเดิมให้เสร็จสิ้นก่อน"
 }
 ```
 
 ```json
 {
   "status": "error",
-  "message": "ขออภัยค่ะนายท่าน ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าวค่ะ"
+  "message": "ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว"
 }
 ```
 
@@ -1606,7 +1606,7 @@ curl -s -H "Accept: application/json" \
 
 **Validation Rules:** เหมือน `POST /bookings` ทุก field ของ `booking_rooms.*` (ดูตารางด้านบน) — 1 array entry = 1 ห้อง (ไม่มี `quantity`) · `check_in` ≥ today + 2 วัน (Bangkok time) สำหรับทั่วไป (admin exempt: ≥ today) · `check_out > check_in` (รายห้อง)
 
-> 🚪 **(16/09/26) Room Cap**: เมื่อเพิ่มห้องใหม่ ระบบจะนับจำนวนห้องเดิมใน booking รวมกับห้องใหม่ที่ขอเพิ่ม ต้องไม่เกิน **4 ห้อง** สำหรับ non-admin (admin ไม่จำกัด). หากรวมแล้วเกินเพดาน จะได้ HTTP `422 Unprocessable Content` พร้อม message `"สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ"`
+> 🚪 **(16/09/26) Room Cap**: เมื่อเพิ่มห้องใหม่ ระบบจะนับจำนวนห้องเดิมใน booking รวมกับห้องใหม่ที่ขอเพิ่ม ต้องไม่เกิน **4 ห้อง** สำหรับ non-admin (admin ไม่จำกัด). หากรวมแล้วเกินเพดาน จะได้ HTTP `422 Unprocessable Content` พร้อม message `"สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล"`
 
 > 💡 **Pricing**: Server คำนวณราคาจาก `global_rates` ทั้งหมด — client ส่งราคาเองไม่ได้ (เหมือน createBooking)
 
@@ -1614,7 +1614,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "เพิ่มห้องเข้าการจองเรียบร้อยแล้วค่ะ",
+  "message": "เพิ่มห้องเข้าการจองเรียบร้อยแล้ว",
   "booking_id": "booking-uuid",
   "booking_rooms": [
     {
@@ -1663,7 +1663,7 @@ curl -s -H "Accept: application/json" \
 | Code | Cause                                              |
 |------|----------------------------------------------------|
 | 401  | ไม่ได้ล็อกอิน                                       |
-| 403  | ไม่ใช่เจ้าของ booking และไม่ใช่ admin (`คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ`) |
+| 403  | ไม่ใช่เจ้าของ booking และไม่ใช่ admin (`คุณไม่มีสิทธิ์แก้ไขการจองนี้`) |
 | 404  | ไม่พบ booking ที่ระบุ                                |
 | 422  | Booking ไม่ได้อยู่ในสถานะ draft / ห้องเต็มในช่วงวันนั้น   |
 | 500  | Unexpected (ซ่อน message จริง + `Log::error`)          |
@@ -1676,14 +1676,14 @@ curl -s -H "Accept: application/json" \
 
 1. **แก้ไขปกติ (draft)** — ใช้ได้เมื่อ BR เป็น `draft` **และ** parent booking เป็น `draft` (เจ้าของหรือ admin)
 2. 💳 **Change-tier หลังจ่ายก่อนเข้าพัก (25/09/26 ticket 10 · 🔄 **tier-endpoints-v2 2026-11-11**)** — parent booking เป็น `paid|confirmed` และ BR เป็น `confirmed` → **admin หรือ staff** (user เจ้าของ = `403`) · **เปลี่ยนประเภทห้องขึ้น/ลงได้ + ราคา manual** (ดู Constraints) · ส่วนต่างไหลเข้า `outstanding_amount` เก็บต่อผ่าน `POST /front-desk/{id}/payment` (กลไกเดิม — ไม่มี endpoint เงินใหม่) · 🍳 **(19/11/26) addon-only carve-out:** บน BR ที่มีเลขห้องแล้ว (room_id ≠ null) ยังส่ง **`addons`/`extra_beds` ล้วน** เข้ามาได้ (early check-in / late check-out / breakfast / เตียงเสริม — เช่น ตกลงเรื่อง early check-in หลัง assign ห้องแล้ว) — server คิด surcharge เฉพาะส่วน addon คงราคาห้องเดิม ส่วน tier/shape fields (`room_type_id`, วันที่, `guests`, ราคา) ยัง `422` ชี้ `change-room` เต็มรูปแบบ
-3. 🏨 **Addon แก้กลางพัก (checked_in addon-only, 10/11/26)** — parent booking เป็น `confirmed` และ BR เป็น `checked_in` → **admin หรือ staff เท่านั้น** (owner/non-admin/non-staff = `403`) · **Field allow-list**: รับเฉพาะ `addons` และ `extra_beds` (หากส่ง `room_type_id`, `check_in`, `check_out`, `guests`, `bed_preference`, `billing_address`, `billing_comment` จะได้ `422` "ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨") · ข้ามการตรวจ guests cap, availability, room release · ราคา reprice recalculate และส่วนต่างเข้า `outstanding_amount` (keep surcharge envelope) · เก็บต่อผ่าน `POST /front-desk/{id}/payment` ก่อน check-out (หากมียอดค้างชำระ check-out จะถูก reject `400`)
+3. 🏨 **Addon แก้กลางพัก (checked_in addon-only, 10/11/26)** — parent booking เป็น `confirmed` และ BR เป็น `checked_in` → **admin หรือ staff เท่านั้น** (owner/non-admin/non-staff = `403`) · **Field allow-list**: รับเฉพาะ `addons` และ `extra_beds` (หากส่ง `room_type_id`, `check_in`, `check_out`, `guests`, `bed_preference`, `billing_address`, `billing_comment` จะได้ `422` "ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น") · ข้ามการตรวจ guests cap, availability, room release · ราคา reprice recalculate และส่วนต่างเข้า `outstanding_amount` (keep surcharge envelope) · เก็บต่อผ่าน `POST /front-desk/{id}/payment` ก่อน check-out (หากมียอดค้างชำระ check-out จะถูก reject `400`)
 
 🔒 **Auth required** · Ownership/Role: **booking owner** or **admin** (โหมด change-tier: **admin หรือ staff**, โหมด checked_in: **admin หรือ staff เท่านั้น**) · ⏱ Rate-limited: 5 requests/minute
 
 **Constraints:**
 - โหมด draft: Booking `status = 'draft'` + BookingRoom `status = 'draft'` เท่านั้น → `422`
 - โหมด change-tier 💳 (🔄 **tier-endpoints-v2 2026-11-11** · 🎚️ **default keep-price 2026-11-16**): Booking `paid|confirmed` + BR `draft|confirmed` (`checked_out/no_show` = `422`) · **scope: BR `room_id = null` เท่านั้น** — BR ที่มีเลขห้องแล้ว → `422` ชี้ไปใช้ `change-room` (**breaking** กับกติกาเดิม 2026-11-04) · 🍳 **ยกเว้น addon-only (19/11/26):** payload ที่มีแค่ `addons`/`extra_beds` ล้วน **ผ่าน guard ได้** แม้ room_id ≠ null (ตรวจจาก validated keys ⊆ `['addons', 'extra_beds']` — ปน shape field อย่างอื่นเข้ามา = โดน 422 ตามเดิม) · surcharge = ส่วน addon ล้วน (คงราคาห้องเดิมทั้งบิลผ่าน keep-price override) + `extra_beds_by_night` ยังตรวจ cap ≤ `max_extra_beds` · audit note ติดป้าย `addon-only (surcharge)` แทน `change-tier` · ส่ง param `room_id` → `422` (การจัดเลขห้องผ่าน assign-rooms/RoomAllocator เท่านั้น — แม้ใน request addon-only) · `room_type_id` **ขึ้น/ลงได้** (เลิก upgrade-only) · **ราคา (🎚️ 16/11/26):** **default คงราคาห้องเดิม (`apply_new_rate=false`) ทั้งขาขึ้นและขาลง** (`surcharge_amount = 0`, รวมห้องอื่นในบิลก็คงราคาเดิม) — ต้องส่ง `apply_new_rate: true` เพื่อคำนวณตามเรทใหม่จาก `global_rates` หรือระบุ `price_per_night` (int baht, ชนะเสมอ) · ยกเว้นเมื่อเปลี่ยนจำนวนคืน (`check_in`/`check_out` จำนวนคืนเปลี่ยน) หรือแก้ `addons`/`extra_beds` ระบบยังคำนวณส่วนต่างส่วนนั้นตามปกติ · guests cap เทียบ `max_guests` tier ใหม่ (`422` พร้อมแนะแก้ guests ในคำขอเดียวกัน) · `extra_beds_by_night` รายคืน ≤ `max_extra_beds` tier ใหม่ (`422`) · dates แก้ได้ตามเดิม (availability re-check) · **downgrade อนุญาต (เมื่อเปิด `apply_new_rate=true` หรือระบุ `price_per_night`) — ไม่คืนเงิน:** `outstanding = max(0, total + charges − paid)`, `is_paid` recompute ผ่าน `Booking::syncIsPaid()` (ลดยอดแล้ว paid ครอบ → true คืนได้) · `surcharge_amount` ติดลบได้ · audit `status_change_logs` note row บอก direction (`upgrade`/`downgrade`/`keep-price`/`same-tier`) + tier + ราคาเดิม→ใหม่
-- โหมด checked_in 🏨: Booking `confirmed` + BR `checked_in` · รับเฉพาะ `addons` / `extra_beds` · `checked_out/no_show` = `422` เหมือนเดิม ("ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้วค่ะ") · downgrade ต่ำกว่าเงินที่เข้า ledger = `422` · ส่วนต่าง surcharge เข้า `outstanding_amount` · ต้องชำระเงินครบก่อน check-out เสมอ (front desk reject `400` เมื่อมียอดค้าง)
+- โหมด checked_in 🏨: Booking `confirmed` + BR `checked_in` · รับเฉพาะ `addons` / `extra_beds` · `checked_out/no_show` = `422` เหมือนเดิม ("ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้ว") · downgrade ต่ำกว่าเงินที่เข้า ledger = `422` · ส่วนต่าง surcharge เข้า `outstanding_amount` · ต้องชำระเงินครบก่อน check-out เสมอ (front desk reject `400` เมื่อมียอดค้าง)
 - แก้ได้ทุก field ของห้องในโหมด draft/surcharge (วันที่ / ประเภทห้อง / guests / addons) — **ยกเว้น** `room_id` (ต้องผ่าน RoomAllocator) และ `status` (ต้องผ่าน transitionStatus) · สำหรับโหมด checked_in แก้ได้เฉพาะ `addons` และ `extra_beds`
 - ถ้าแก้ `room_type_id`/`check_in`/`check_out` → **เช็ค availability ใหม่** (นับ existing overlap โดยตัดห้องตัวเองออกจาก count) → เต็ม = `422` · 🏨 (24/09/26) denominator = **sellable pool ต่อช่วงเข้าพัก** — admin ส่ง `include_reserved=true` (body field) ขยายเป็น sellable + reserved (ดูหัวข้อ "Flag `include_reserved`" หมวด Rooms)
 - **ราคาคิดใหม่ทั้งหมดที่ server** จาก `global_rates` (room rate × nights + extra_bed + addons) แล้ว update กลับลง `addons` row + คำนวณ `total_amount` ของ booking ใหม่ทั้งใบ · 🧾 **(16/11/26)** หากเป็นการแก้ไขเฉพาะ `billing_comment` หรือ `billing_address` (หรือฟิลด์ที่ไม่กระทบราคา โดยไม่มีการเปลี่ยน `room_type_id`/`check_in`/`check_out`/`price_per_night`/`addons`/`extra_beds`) ระบบจะ **ไม่คำนวณราคาใหม่** (`total_amount`, `room_amount`, `amount`, `outstanding_amount`, `is_paid` คงเดิม และไม่เขียน log `change-tier`)
@@ -1736,7 +1736,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "แก้ไขห้องเรียบร้อยแล้วค่ะ",
+  "message": "แก้ไขห้องเรียบร้อยแล้ว",
   "booking_id": "booking-uuid",
   "booking_room": {
     "id": "br-uuid-1",
@@ -1863,7 +1863,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "แก้ไขห้องเรียบร้อยแล้วค่ะ",
+  "message": "แก้ไขห้องเรียบร้อยแล้ว",
   "booking_id": "booking-uuid",
   "booking_rooms": [
     {
@@ -1959,7 +1959,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "ลบห้องออกจากการจองเรียบร้อยแล้วค่ะ",
+  "message": "ลบห้องออกจากการจองเรียบร้อยแล้ว",
   "booking_id": "booking-uuid",
   "remaining_rooms": 1,
   "total_amount": 3000
@@ -1993,7 +1993,7 @@ curl -s -H "Accept: application/json" \
 ```json
 {
   "status": "success",
-  "message": "ลบรายการจองเรียบร้อยแล้วค่ะนายท่าน 🗑️",
+  "message": "ลบรายการจองเรียบร้อยแล้ว",
   "booking_id": "booking-uuid"
 }
 ```
@@ -2043,7 +2043,7 @@ curl -X POST /api/v1/bookings/{id}/confirm \
 ```json
 {
   "status": "success",
-  "message": "ส่งหลักฐานการชำระเรียบร้อย — รอแอดมินตรวจสอบค่ะนายท่าน",
+  "message": "ส่งหลักฐานการชำระเรียบร้อย — รอแอดมินตรวจสอบ",
   "confirmation_id": "confirmation-uuid",
   "confirmation_status": "pending",
   "amount": 750,
@@ -2161,7 +2161,7 @@ curl -H "Authorization: Bearer <TOKEN>" \
 ```json
 {
   "status": "success",
-  "message": "ดึงข้อมูลการจองเรียบร้อยแล้วค่ะ! ✨",
+  "message": "ดึงข้อมูลการจองเรียบร้อยแล้ว",
   "booking": {
     "id": "booking-uuid",
     "user_id": "user-uuid",
@@ -2233,7 +2233,7 @@ Uses **state machine** — see [Booking State Machine](#booking-state-machine).
 ```json
 {
   "status": "success",
-  "message": "อัปเดตสถานะเป็น confirmed โดยคุณ admin เรียบร้อยแล้วค่ะ",
+  "message": "อัปเดตสถานะเป็น confirmed โดยคุณ admin เรียบร้อยแล้ว",
   "booking_id": "booking-uuid",
   "booking_status": "confirmed",
   "payment_type": "deferred",
@@ -2247,7 +2247,7 @@ Uses **state machine** — see [Booking State Machine](#booking-state-machine).
 ```json
 {
   "status": "error",
-  "message": "ไม่อนุญาตให้เปลี่ยนสถานะจาก 'draft' ไปเป็น 'checked_out' ตาม Flow ระบบค่ะนายท่าน"
+  "message": "ไม่อนุญาตให้เปลี่ยนสถานะจาก 'draft' ไปเป็น 'checked_out' ตาม Flow ระบบ"
 }
 ```
 
@@ -2272,7 +2272,7 @@ Assigns actual room numbers to booking_rooms that don't have one yet. Booking mu
 ```json
 {
   "status": "success",
-  "message": "หนูจัดการระบุเลขห้องอัตโนมัติให้จำนวน 2 ห้องเรียบร้อยแล้วค่ะนายท่าน! 🎉",
+  "message": "จัดการระบุเลขห้องอัตโนมัติให้จำนวน 2 ห้องเรียบร้อยแล้ว",
   "booking": {
     "id": "booking-uuid",
     "booking_rooms": [
@@ -2414,7 +2414,7 @@ Preview a discount code and check live quota remaining without side effects (doe
 ```json
 {
   "status": "success",
-  "message": "โค้ดใช้งานได้ค่ะนายท่าน! ✨",
+  "message": "โค้ดใช้งานได้",
   "discount": {
     "id": "9d1f3c2e-4b6a-7d8e-9f0a-1b2c3d4e5f6a",
     "code": "SUPER50",
@@ -2447,13 +2447,13 @@ Preview a discount code and check live quota remaining without side effects (doe
 
 | สาเหตุ | `message` |
 |---|---|
-| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบค่ะ 🔎` |
-| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้วค่ะ 🙅♀️` |
-| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
-| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง Y-m-d H:i)` |
-| ช่วงเข้าพักไม่อยู่ใน `stay_from`–`stay_until` | `ช่วงเข้าพักไม่อยู่ในเขตของโค้ดค่ะ (พักได้ Y-m-d ถึง Y-m-d) 📅` |
-| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้วค่ะ` |
-| โควตาต่อคนหมด | `นายท่านใช้โค้ด {CODE} ครบโควตาต่อคนแล้วค่ะ ({max} ห้อง)` |
+| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบ` |
+| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้ว` |
+| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งาน (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
+| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้ว (ใช้ได้ถึง Y-m-d H:i)` |
+| ช่วงเข้าพักไม่อยู่ใน `stay_from`–`stay_until` | `ช่วงเข้าพักไม่อยู่ในเขตของโค้ด (พักได้ Y-m-d ถึง Y-m-d)` |
+| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้ว` |
+| โควตาต่อคนหมด | `คุณใช้โค้ด {CODE} ครบโควตาต่อคนแล้ว ({max} ห้อง)` |
 
 > 📅 ช่วงเข้าพักถูกตรวจ**เฉพาะเมื่อ**ส่งทั้ง `check_in` และ `check_out` มา และโค้ดตั้ง `stay_from`/`stay_until` ไว้ — ส่งมาไม่ครบคู่ = ข้ามการตรวจนี้ · preview ผ่าน ≠ apply ผ่านแน่นอน (apply ยังตรวจ room type รายห้อง + โควตา K ห้อง)
 
@@ -2474,7 +2474,7 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 ```json
 {
   "status": "success",
-  "message": "ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨",
+  "message": "ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้ว",
   "discount": {
     "id": "9d1f3c2e-4b6a-7d8e-9f0a-1b2c3d4e5f6a",
     "code": "SUPER50",
@@ -2495,7 +2495,7 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 ```json
 {
   "status": "success",
-  "message": "ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨",
+  "message": "ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้ว",
   "discount": {
     "id": "9d1f3c2e-4b6a-7d8e-9f0a-1b2c3d4e5f6a",
     "code": "SUPER50",
@@ -2515,7 +2515,7 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 }
 ```
 
-**Error responses:** `401` (Unauthenticated) · `404` (ไม่พบโค้ด — หรือโค้ดถูกปิดใช้งาน กรณีผู้เรียกไม่ใช่ admin): `{"status":"error","message":"ไม่พบโค้ดส่วนลด {code} ค่ะ 🔎"}`
+**Error responses:** `401` (Unauthenticated) · `404` (ไม่พบโค้ด — หรือโค้ดถูกปิดใช้งาน กรณีผู้เรียกไม่ใช่ admin): `{"status":"error","message":"ไม่พบโค้ดส่วนลด {code}"}`
 
 > 🎯 **`room_type_ids`** (เฉพาะ response ของ admin) — `null` = ใช้ได้ทุก room type · array ของ UUID = จำกัดเฉพาะ room type นั้น (eligibility ตรวจราย `booking_room` ตอน apply — รายละเอียดดูหัวข้อ Discount Management Endpoints)
 
@@ -2544,15 +2544,15 @@ Applies or swaps a discount code on an existing `draft` booking. Holds quota slo
 
 | สาเหตุ | `message` |
 |---|---|
-| บิลไม่ใช่ `draft` | `ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝` |
-| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบค่ะ 🔎` |
-| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้วค่ะ 🙅♀️` |
-| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
-| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง Y-m-d H:i)` |
-| ไม่มีห้องเข้าเกณฑ์ (room type / ช่วงเข้าพัก) | `ไม่มีห้องในการจองนี้ที่ใช้โค้ด {CODE} ได้ค่ะ 🏨` |
-| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้วค่ะ` |
-| โควตารวมเหลือไม่พอ K ห้อง | `โค้ด {CODE} เหลืออีก {n} slot เท่านั้น (ต้องการ {K} slot) ค่ะ` |
-| โควตาต่อคนไม่พอ | `นายท่านใช้โค้ด {CODE} ครบโควตาต่อคนแล้วค่ะ ({max} ห้อง)` |
+| บิลไม่ใช่ `draft` | `ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้น` |
+| ไม่พบโค้ด | `ไม่พบโค้ดส่วนลด {CODE} ในระบบ` |
+| โค้ดถูกปิดใช้งาน | `โค้ด {CODE} ถูกปิดใช้งานแล้ว` |
+| ยังไม่ถึง `usable_from` | `โค้ด {CODE} ยังไม่ถึงช่วงเวลาใช้งาน (ใช้ได้ตั้งแต่ Y-m-d H:i)` |
+| เลย `usable_until` | `โค้ด {CODE} หมดเขตใช้งานแล้ว (ใช้ได้ถึง Y-m-d H:i)` |
+| ไม่มีห้องเข้าเกณฑ์ (room type / ช่วงเข้าพัก) | `ไม่มีห้องในการจองนี้ที่ใช้โค้ด {CODE} ได้` |
+| โควตารวมหมด | `โค้ด {CODE} ถูกใช้ครบโควตาแล้ว` |
+| โควตารวมเหลือไม่พอ K ห้อง | `โค้ด {CODE} เหลืออีก {n} slot เท่านั้น (ต้องการ {K} slot)` |
+| โควตาต่อคนไม่พอ | `คุณใช้โค้ด {CODE} ครบโควตาต่อคนแล้ว ({max} ห้อง)` |
 
 > ⚠️ **Frontend contract (2026-08-27):** ถ้า admin **ปิดใช้งานหรือหมดอายุ** (`usable_until`) โค้ดที่ booking ถืออยู่ภายหลัง — hold + ส่วนลดเดิม**ยังค้างอยู่ใน draft** (reprice ไม่ re-validate) แต่การ `PUT .../rooms/*` จะโดน `422` ("โค้ดหมดเขต/ปิดใช้งาน") เพราะ re-apply ใหม่ไม่ผ่าน → ทางออกของ user คือ `DELETE /bookings/{bookingId}/discount-code` ก่อนแก้ไขห้อง
 
@@ -2562,7 +2562,7 @@ Applies or swaps a discount code on an existing `draft` booking. Holds quota slo
 ```json
 {
   "status": "success",
-  "message": "ใส่โค้ดส่วนลดเรียบร้อยแล้วค่ะ! 🎟️",
+  "message": "ใส่โค้ดส่วนลดเรียบร้อยแล้ว",
   "booking": {
     "id": "9d1f3c2e-...",
     "confirmation": "202608-00001",
@@ -2608,7 +2608,7 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 ```json
 {
   "status": "success",
-  "message": "ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้วค่ะ 🎟️",
+  "message": "ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้ว",
   "booking": {
     "id": "...",
     "discount_code": null,
@@ -2667,8 +2667,8 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 ตัวอย่าง `422` ของ `fixed` ที่ value = 0:
 ```json
 {
-  "message": "สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ",
-  "errors": { "value": ["สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ"] }
+  "message": "สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท",
+  "errors": { "value": ["สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท"] }
 }
 ```
 
@@ -2698,7 +2698,7 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 > - `POST /discounts` / `PUT /discounts/{id}` รับ `room_type_ids` เป็น **nullable array ของ room-type UUID** — validate `uuid|exists:room_types,id|distinct` (ห้ามซ้ำใน array เดียว, UUID ต้องมีอยู่จริงในตาราง `room_types` ไม่งั้น `422`)
 > - **`null` (ไม่ส่ง field) = ใช้ได้กับทุก room type** · ส่ง array = จำกัดเฉพาะ room type ที่ระบุเท่านั้น
 > - Eligibility ตรวจ**รายห้อง** (`booking_room.room_type_id` อยู่ในลิสต์ — `DiscountService::isEligible()`) ควบคู่กับช่วงวันเข้าพัก `stay_from`/`stay_until` — ห้อง tier ตรงเท่านั้นที่ได้ส่วนลดและกินโควตา (1 ห้อง eligible = 1 slot)
-> - บิลที่**ไม่มีห้องไหนเข้าเกณฑ์เลย** → apply โดน `422` (`"ไม่มีห้องในการจองนี้ที่ใช้โค้ดได้ค่ะ 🏨"`) — บิลหลายห้องที่บางส่วนตรง = ส่วนลดเข้าเฉพาะห้องที่ตรง (all-or-nothing อยู่ที่**โควตา** ไม่ใช่ targeting)
+> - บิลที่**ไม่มีห้องไหนเข้าเกณฑ์เลย** → apply โดน `422` (`"ไม่มีห้องในการจองนี้ที่ใช้โค้ดได้"`) — บิลหลายห้องที่บางส่วนตรง = ส่วนลดเข้าเฉพาะห้องที่ตรง (all-or-nothing อยู่ที่**โควตา** ไม่ใช่ targeting)
 
 ---
 
@@ -2769,7 +2769,7 @@ Partial update — ส่งเฉพาะ field ที่ต้องการ
 ```json
 {
   "status": "success",
-  "message": "เปลี่ยนสถานะองค์กรเรียบร้อยแล้วค่ะ! ✨",
+  "message": "เปลี่ยนสถานะองค์กรเรียบร้อยแล้ว",
   "organization": {
     "id": "9d1f3c2e-4b6a-7d8e-9f0a-1b2c3d4e5f6a",
     "erp": "ORG-KU-001",
@@ -2831,7 +2831,7 @@ Creates a booking + immediately checks in. Used when a guest arrives at the hote
 | `billing_comment`        | nullable, string, max 255           |
 
 > Room must be in `available` or `prep_checkin` status.
-> 🏨 **(24/09/26) Period guard + `include_reserved`**: ห้องที่มี **maintenance period** ทับช่วง `[now, now+nights)` → reject เสมอ (`400` — กฎเหล็ก ส่ง flag ก็ไม่ผ่าน) · ห้องที่มี **reserved period** ทับช่วง → ผ่านได้เมื่อ admin ส่ง `include_reserved=true` (body field — ดูสัญญาเต็มหัวข้อ "Flag `include_reserved`" หมวด Rooms) ไม่งั้น reject `400`: `"Room number X is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรองค่ะนายท่าน"`
+> 🏨 **(24/09/26) Period guard + `include_reserved`**: ห้องที่มี **maintenance period** ทับช่วง `[now, now+nights)` → reject เสมอ (`400` — กฎเหล็ก ส่ง flag ก็ไม่ผ่าน) · ห้องที่มี **reserved period** ทับช่วง → ผ่านได้เมื่อ admin ส่ง `include_reserved=true` (body field — ดูสัญญาเต็มหัวข้อ "Flag `include_reserved`" หมวด Rooms) ไม่งั้น reject `400`: `"Room number X is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรอง"`
 
 **Response `201`:**
 ```json
@@ -2863,7 +2863,7 @@ Creates a booking + immediately checks in. Used when a guest arrives at the hote
 // 🏨 ห้องติด reserved period ทับช่วง แต่ไม่ได้ส่ง include_reserved
 {
   "status": "error",
-  "message": "Room number 101 is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรองค่ะนายท่าน"
+  "message": "Room number 101 is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรอง"
 }
 ```
 
@@ -2951,7 +2951,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "success",
-  "message": "Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อยค่ะ!",
+  "message": "Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อย",
   "booking_id": "booking-uuid",
   "booking_status": "complete",
   "booking_room_id": "booking-room-uuid",
@@ -2969,7 +2969,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "error",
-  "message": "ยังมีรายการค้างชำระอยู่ 1200 บาทค่ะนายท่าน กรุณารับชำระเงินก่อนนะคะ"
+  "message": "ยังมีรายการค้างชำระอยู่ 1200 บาท กรุณารับชำระเงินก่อน"
 }
 ```
 
@@ -3009,7 +3009,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "success",
-  "message": "ย้ายห้องเรียบร้อยแล้วค่ะนายท่าน 🚪✨ (201 → 305) อัปเกรดประเภทห้องเป็น Deluxe — ส่วนต่างเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้ค่ะ 💳",
+  "message": "ย้ายห้องเรียบร้อยแล้ว (201 → 305) อัปเกรดประเภทห้องเป็น Deluxe — ส่วนต่างเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้",
   "booking_id": "booking-uuid",
   "booking_room_id": "br-uuid",
   "old_room_number": "201",
@@ -3073,7 +3073,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "success",
-  "message": "แบ่งช่วงพักเรียบร้อยแล้วค่ะนายท่าน ✨ ยอดรวมคงเดิมไม่มีส่วนต่างราคาค่ะ 🏨",
+  "message": "แบ่งช่วงพักเรียบร้อยแล้ว ยอดรวมคงเดิมไม่มีส่วนต่างราคา",
   "split_summary": {
     "br1_id": "br-uuid-1",
     "br2_id": "br-uuid-2",
@@ -3102,7 +3102,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "error",
-  "message": "การแบ่งช่วงพักเป็นแบบประเภทห้องเดิม (same-tier) เท่านั้น ไม่รองรับ room_type_id หรือ price_per_night แล้วค่ะนายท่าน — หากต้องการเปลี่ยนประเภทห้อง กรุณาใช้ PUT โหมด 2 หรือ change-room แทนนะคะ 🚪"
+  "message": "การแบ่งช่วงพักเป็นแบบประเภทห้องเดิม (same-tier) เท่านั้น ไม่รองรับ room_type_id หรือ price_per_night แล้ว — หากต้องการเปลี่ยนประเภทห้อง กรุณาใช้ PUT โหมด 2 หรือ change-room แทน"
 }
 ```
 
@@ -3156,7 +3156,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "success",
-  "message": "ย้ายชุดวันเข้าพักเรียบร้อยแล้วค่ะนายท่าน 📅✨ (2026-11-16–2026-11-20 → 2026-11-20–2026-11-24) คงห้อง 401 เดิม",
+  "message": "ย้ายชุดวันเข้าพักเรียบร้อยแล้ว (2026-11-16–2026-11-20 → 2026-11-20–2026-11-24) คงห้อง 401 เดิม",
   "booking_id": "booking-uuid",
   "booking_room_id": "br-uuid",
   "room_number": "401",
@@ -3178,7 +3178,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 ```json
 {
   "status": "error",
-  "message": "ย้ายชุดวันเข้าพักต้องคงจำนวนคืนเดิมไว้ค่ะนายท่าน (เดิม 4 คืน · ชุดใหม่ 5 คืน) — หากต้องการเปลี่ยนจำนวนคืน กรุณาใช้ PUT /bookings/{id}/rooms/{brId} แทนนะคะ 📅"
+  "message": "ย้ายชุดวันเข้าพักต้องคงจำนวนคืนเดิมไว้ (เดิม 4 คืน · ชุดใหม่ 5 คืน) — หากต้องการเปลี่ยนจำนวนคืน กรุณาใช้ PUT /bookings/{id}/rooms/{brId} แทน"
 }
 ```
 
@@ -3223,7 +3223,7 @@ Marks one or more rooms as `no_show` (BookingRoom-level). Supports **partial no-
 ```json
 {
   "status": "success",
-  "message": "Mark No-Show สำเร็จแล้วค่ะนายท่าน",
+  "message": "Mark No-Show สำเร็จแล้ว",
   "booking_id": "booking-uuid",
   "booking_status": "confirmed"
 }
@@ -3233,7 +3233,7 @@ Marks one or more rooms as `no_show` (BookingRoom-level). Supports **partial no-
 ```json
 {
   "status": "success",
-  "message": "Mark No-Show สำเร็จแล้วค่ะนายท่าน",
+  "message": "Mark No-Show สำเร็จแล้ว",
   "booking_id": "booking-uuid",
   "booking_status": "complete"
 }
@@ -3243,7 +3243,7 @@ Marks one or more rooms as `no_show` (BookingRoom-level). Supports **partial no-
 ```json
 {
   "status": "error",
-  "message": "ไม่สามารถ mark No-Show ได้ค่ะนายท่าน เนื่องจากห้องมีสถานะ 'checked_in' (ต้องเป็น 'confirmed' เท่านั้น) กรุณาตรวจสอบอีกครั้งนะคะ"
+  "message": "ไม่สามารถ mark No-Show ได้ เนื่องจากห้องมีสถานะ 'checked_in' (ต้องเป็น 'confirmed' เท่านั้น) กรุณาตรวจสอบอีกครั้ง"
 }
 ```
 
@@ -3425,7 +3425,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "error",
-  "message": "หมดเวลาชำระเงินแล้วค่ะ ไม่สามารถดำเนินการได้"
+  "message": "หมดเวลาชำระเงินแล้ว ไม่สามารถดำเนินการได้"
 }
 ```
 
@@ -3453,7 +3453,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "success",
-  "message": "ดึงรายการ Global Rates เรียบร้อยแล้วค่ะ! ✨",
+  "message": "ดึงรายการ Global Rates เรียบร้อยแล้ว",
   "rates": [
     {
       "id": "rate-uuid",
@@ -3499,7 +3499,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "success",
-  "message": "ดึงข้อมูล Global Rate เรียบร้อยแล้วค่ะ! ✨",
+  "message": "ดึงข้อมูล Global Rate เรียบร้อยแล้ว",
   "rate": { ...rate object... }
 }
 ```
@@ -3530,7 +3530,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "success",
-  "message": "อัปเดต Global Rate เรียบร้อยแล้วค่ะ! ✨",
+  "message": "อัปเดต Global Rate เรียบร้อยแล้ว",
   "rate": { ...updated rate... }
 }
 ```
@@ -3545,7 +3545,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "success",
-  "message": "ปิดใช้งาน Global Rate เรียบร้อยแล้วค่ะ! ✨",
+  "message": "ปิดใช้งาน Global Rate เรียบร้อยแล้ว",
   "rate": { ...rate with is_active toggled... }
 }
 ```
@@ -3693,7 +3693,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 ```json
 {
   "status": "success",
-  "message": "งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้วค่ะ 💖",
+  "message": "งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้ว",
   "task": { "task_id": "task-uuid", "task_status": "done", "...": "Task object" },
   "new_room_status": "available"
 }
@@ -4258,15 +4258,15 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
   Content-Disposition: attachment; filename=report.xlsx; filename*=UTF-8''<url_encoded_filename>
   Cache-Control: max-age=0
   ```
-- **🖨️ PDF export (18/11/26):** ทุก route เดิมรับ `?format=pdf` (default `xlsx` — ไม่มี route ใหม่) → `Content-Type: application/pdf` + ชื่อไฟล์ `.pdf` · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun, ทุกหน้าซ้ำแถว title/filter/header) · `format` ค่าอื่น → `422` `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้นค่ะ"}` · ⚠️ ห้ามส่ง `Accept: application/pdf` (โดน `RequireJsonAccept` → `406`) — ส่ง `Accept: application/json` หรือ `*/*` แล้วรับ body เป็น blob · รายละเอียดเต็มดู [`report_guide.md`](./report_guide.md) หัวข้อ 1
+- **🖨️ PDF export (18/11/26):** ทุก route เดิมรับ `?format=pdf` (default `xlsx` — ไม่มี route ใหม่) → `Content-Type: application/pdf` + ชื่อไฟล์ `.pdf` · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun, ทุกหน้าซ้ำแถว title/filter/header) · `format` ค่าอื่น → `422` `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้น"}` · ⚠️ ห้ามส่ง `Accept: application/pdf` (โดน `RequireJsonAccept` → `406`) — ส่ง `Accept: application/json` หรือ `*/*` แล้วรับ body เป็น blob · รายละเอียดเต็มดู [`report_guide.md`](./report_guide.md) หัวข้อ 1
 - **สิทธิ์การเข้าถึง (Authorization):**
   - ทุกรายงานเข้าถึงได้โดยผู้ใช้สิทธิ์ `admin` และ `staff`
   - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2`
 - **อัตราจำกัดการเรียก (Rate Limit / Throttle):** `10,1` (10 ครั้ง/นาที ต่อ IP/ผู้ใช้ ในกลุ่ม lookups)
 - **รหัสข้อผิดพลาด (Error Contract):**
   - `401 Unauthorized` — ไม่ได้ส่ง Sanctum Bearer Token หรือ Token หมดอายุ (เกิน 8 ชั่วโมง)
-  - `403 Forbidden` — ผู้ใช้ไม่มีสิทธิ์เข้าถึงรายงาน (`{"status":"error","message":"คุณไม่มีสิทธิ์เข้าถึงรายงานนี้ค่ะ"}`)
-  - `404 Not Found` — ไม่พบ slug รายงานที่ระบุในระบบ (`{"status":"error","message":"ไม่พบรายงานที่ระบุค่ะ"}`)
+  - `403 Forbidden` — ผู้ใช้ไม่มีสิทธิ์เข้าถึงรายงาน (`{"status":"error","message":"คุณไม่มีสิทธิ์เข้าถึงรายงานนี้"}`)
+  - `404 Not Found` — ไม่พบ slug รายงานที่ระบุในระบบ (`{"status":"error","message":"ไม่พบรายงานที่ระบุ"}`)
   - `422 Unprocessable Content` — พารามิเตอร์ไม่ผ่านเงื่อนไขการตรวจสอบตาม `filterRules()` ของรายงานนั้นๆ (เช่น ไม่ได้ระบุวันที่, รูปแบบวันที่ผิด, หรือช่วงวันที่เกินเพดาน 366 วัน)
   - `422` 🖨️ — `?format=` ไม่ใช่ `xlsx`/`pdf`
   - `500 Internal Server Error` — เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ โดยจะตอบกลับ generic message และบันทึกรายละเอียดลงใน error log (🩺 25/11/26: error ตอนสร้าง PDF ตอบเป็น JSON นี้เสมอ — FE ที่รับเป็น blob ต้องเช็ค status/`Content-Type` ก่อนบันทึกไฟล์)
@@ -4331,7 +4331,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "บันทึกรายการค่าใช้จ่ายเรียบร้อยแล้วค่ะ 💸",
+  "message": "บันทึกรายการค่าใช้จ่ายเรียบร้อยแล้ว",
   "additional_charge": {
     "id": "ac-uuid-here",
     "booking_id": "booking-uuid-here",
@@ -4367,7 +4367,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "ดึงรายการค่าใช้จ่ายเรียบร้อยแล้วค่ะ",
+  "message": "ดึงรายการค่าใช้จ่ายเรียบร้อยแล้ว",
   "additional_charges": [ ... ],
   "booking_id": "booking-uuid-here",
   "total_amount": 1500,
@@ -4390,7 +4390,7 @@ Accept: application/json
 ลบรายการออกจาก ledger — ถ้าการลบทำให้ `paid ≥ total + charges` อีกครั้ง ระบบตั้ง `is_paid` กลับเป็น `true` ให้เอง (โดยไม่เปลี่ยนสถานะ booking)
 
 - URL Parameter: `id` (UUID ของรายการ)
-- **Response (200 OK):** `{"status":"success","message":"ลบรายการเรียบร้อยแล้วค่ะ 🗑️","additional_charge_id":"...","booking_id":"...","total_amount":1500,"charges_total":0,"paid_amount":1500,"outstanding_amount":0,"booking_is_paid":true,"booking_status":"confirmed"}`
+- **Response (200 OK):** `{"status":"success","message":"ลบรายการเรียบร้อยแล้ว","additional_charge_id":"...","booking_id":"...","total_amount":1500,"charges_total":0,"paid_amount":1500,"outstanding_amount":0,"booking_is_paid":true,"booking_status":"confirmed"}`
 
 ---
 
@@ -4493,7 +4493,7 @@ Accept: application/json
   ```json
   {
     "status": "error",
-    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้ค่ะ 🥺"
+    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้"
   }
   ```
 
@@ -4503,7 +4503,7 @@ Accept: application/json
   ```json
   {
     "status": "error",
-    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้ค่ะ 🥺"
+    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้"
   }
   ```
 
@@ -4515,7 +4515,7 @@ Accept: application/json
   ```json
   {
     "status": "error",
-    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้ค่ะ 🥺"
+    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้"
   }
   ```
 
@@ -4525,7 +4525,7 @@ Accept: application/json
   ```json
   {
     "status": "error",
-    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้ค่ะ 🥺"
+    "message": "ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้"
   }
   ```
 
@@ -4535,7 +4535,7 @@ Accept: application/json
   ```json
   {
     "status": "error",
-    "message": "กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงินค่ะ 🥺"
+    "message": "กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงิน"
   }
   ```
 
@@ -4690,7 +4690,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "อัปโหลดหลักฐานการเข้าพักเรียบร้อยแล้วค่ะนายท่าน ✨",
+  "message": "อัปโหลดหลักฐานการเข้าพักเรียบร้อยแล้ว",
   "data": {
     "id": "01a1386c-ec31-7203-8e78-dcf3bbd84a0d",
     "booking_room_id": "01a1386c-eb99-7032-9cb1-8de20df98a12",
@@ -4814,7 +4814,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "อัปโหลดรูปภาพงานทำความสะอาดเรียบร้อยค่ะ ✨",
+  "message": "อัปโหลดรูปภาพงานทำความสะอาดเรียบร้อย",
   "photo": {
     "id": "01a1386b-dbd1-7002-8d82-631ef9f41e35",
     "task_id": "01a1386a-72ef-70aa-9a74-d2c610bca3f1",
@@ -5025,7 +5025,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "เพิ่มรายการสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน ✨",
+  "message": "เพิ่มรายการสินค้าในคลังเรียบร้อยแล้ว",
   "data": {
     "id": "019266e8-...",
     "item_code": "SKU-SOAP-01",
@@ -5060,7 +5060,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "อัปเดตข้อมูลสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน ✨",
+  "message": "อัปเดตข้อมูลสินค้าในคลังเรียบร้อยแล้ว",
   "data": { ... }
 }
 ```
@@ -5082,7 +5082,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "ปรับปรุงจำนวนสต็อกสินค้าเรียบร้อยแล้วค่ะนายท่าน ✨",
+  "message": "ปรับปรุงจำนวนสต็อกสินค้าเรียบร้อยแล้ว",
   "data": {
     "id": "...",
     "quantity": 95,
@@ -5112,7 +5112,7 @@ Accept: application/json
 ```json
 {
   "status": "success",
-  "message": "ลบรายการสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน 🗑️"
+  "message": "ลบรายการสินค้าในคลังเรียบร้อยแล้ว"
 }
 ```
 
@@ -5194,8 +5194,8 @@ Accept: application/json
 ### การเปลี่ยนแปลง wire format
 
 - `RoomType::rates` object (room-types, availability, calendar ทุก endpoint) เพิ่ม key ใหม่: **`monthly_per_day`** = `intdiv(monthly, 30)` (0 เมื่อไม่มีเรทเดือน) — frontend ใช้คำนวณยอดก่อนส่งจากแหล่งเดียวกับ server
-- 422 message ตัวอย่าง: `"การจองตั้งแต่ 20 คืนขึ้นไป (จองรายเดือน/จองเหมา — ห้องนี้ 45 คืน) เป็นเขตบริการของผู้ดูแลระบบ กรุณาติดต่อผู้ดูแลค่ะ 🌙"`
-- 422 message ตัวอย่าง (เพดาน 90 คืน — 06/11/26): `"การจองรายเดือน/จองเหมา สามารถจองได้สูงสุด 90 คืน (ห้องนี้ 91 คืน) หากต้องการพักนานกว่านี้ กรุณาแบ่งการจองหรือติดต่อผู้ดูแลค่ะ 🗓️"`
+- 422 message ตัวอย่าง: `"การจองตั้งแต่ 20 คืนขึ้นไป (จองรายเดือน/จองเหมา — ห้องนี้ 45 คืน) เป็นเขตบริการของผู้ดูแลระบบ กรุณาติดต่อผู้ดูแล"`
+- 422 message ตัวอย่าง (เพดาน 90 คืน — 06/11/26): `"การจองรายเดือน/จองเหมา สามารถจองได้สูงสุด 90 คืน (ห้องนี้ 91 คืน) หากต้องการพักนานกว่านี้ กรุณาแบ่งการจองหรือติดต่อผู้ดูแล"`
 - `stay_type` derived: `block` เริ่มที่ 20 คืน (เดิม 21) — `monthly` คง 30 คืน
 
 ### ⚠️ Finding (บั๊กเดิม พบตอน implement — รอ owner ตัดสิน)

@@ -33,7 +33,7 @@ class UpdateAdditionalChargeRequest extends FormRequest
                         ?? AdditionalCharge::find($this->route('id'))?->booking_id;
 
                     if ($bookingId && ! BookingRoom::where('id', $value)->where('booking_id', $bookingId)->exists()) {
-                        $fail('booking_room_id ที่ระบุไม่ใช่ห้องพักของ booking นี้ค่ะ');
+                        $fail('booking_room_id ที่ระบุไม่ใช่ห้องพักของ booking นี้');
                     }
                 },
             ],

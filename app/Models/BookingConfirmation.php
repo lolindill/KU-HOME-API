@@ -91,14 +91,14 @@ class BookingConfirmation extends Model
 
         if (! isset($validTransitions[$this->status][$newStatus])) {
             throw new Exception(
-                "ไม่อนุญาตให้เปลี่ยนสถานะ confirmation จาก '{$this->status}' ไปเป็น '{$newStatus}' ค่ะนายท่าน",
+                "ไม่อนุญาตให้เปลี่ยนสถานะ confirmation จาก '{$this->status}' ไปเป็น '{$newStatus}'",
                 422
             );
         }
 
         $requiredRoles = $validTransitions[$this->status][$newStatus];
         if (! in_array($userRole, $requiredRoles)) {
-            throw new Exception('ไม่มีสิทธิ์ดำเนินการค่ะ!', 403);
+            throw new Exception('ไม่มีสิทธิ์ดำเนินการ', 403);
         }
 
         $this->status = $newStatus;

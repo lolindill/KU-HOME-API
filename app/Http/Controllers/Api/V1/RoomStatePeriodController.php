@@ -65,7 +65,7 @@ class RoomStatePeriodController extends Controller
         if ($this->deniedForKind($request, $validated['kind'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้นค่ะนายท่าน',
+                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้น',
             ], 403);
         }
 
@@ -114,7 +114,7 @@ class RoomStatePeriodController extends Controller
         if ($this->deniedForKind($request, $period->kind)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้นค่ะนายท่าน',
+                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้น',
             ], 403);
         }
 
@@ -157,7 +157,7 @@ class RoomStatePeriodController extends Controller
         if ($this->deniedForKind($request, $period->kind)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้นค่ะนายท่าน',
+                'message' => 'kind=reserved (ห้องสำรอง) เปลี่ยนได้โดย admin เท่านั้น',
             ], 403);
         }
 

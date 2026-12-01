@@ -43,7 +43,7 @@ class ImageController extends Controller
         if (! $user) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'กรุณาเข้าสู่ระบบก่อนนะคะนายท่าน!',
+                'message' => 'กรุณาเข้าสู่ระบบก่อน',
             ], 401);
         }
 
@@ -61,14 +61,14 @@ class ImageController extends Controller
         if ($user->role !== 'admin' && $user->id !== $ownerId) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'นายท่านไม่มีสิทธิ์ดูรูปภาพนี้ค่ะ! 🔒 (เฉพาะเจ้าของหรือผู้ดูแลระบบ)',
+                'message' => 'คุณไม่มีสิทธิ์ดูรูปภาพนี้ (เฉพาะเจ้าของหรือผู้ดูแลระบบ)',
             ], 403);
         }
 
         if (! Storage::disk($image->disk)->exists($image->path)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบไฟล์รูปค่ะ (อาจถูกลบไปแล้วตามรอบการเก็บกวาด)',
+                'message' => 'ไม่พบไฟล์รูป (อาจถูกลบไปแล้วตามรอบการเก็บกวาด)',
             ], 404);
         }
 

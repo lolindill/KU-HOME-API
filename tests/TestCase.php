@@ -35,7 +35,7 @@ abstract class TestCase extends BaseTestCase
         $this->assertSame(
             $total,
             $sum,
-            "Invariant แตกค่ะ: Σ booking_rooms.amount ({$sum}) ≠ bookings.total_amount ({$total}) สำหรับ booking {$booking->id}"
+            "Invariant แตก: Σ booking_rooms.amount ({$sum}) ≠ bookings.total_amount ({$total}) สำหรับ booking {$booking->id}"
         );
     }
 

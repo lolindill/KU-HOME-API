@@ -32,9 +32,9 @@ class StorePaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'amount.required' => 'กรุณาระบุยอดเงินที่รับชำระ (บาท) ค่ะ 💳',
-            'amount.integer' => 'ยอดเงินที่รับชำระต้องเป็นตัวเลขจำนวนเต็ม (บาท) ค่ะ 💳',
-            'amount.min' => 'ยอดเงินที่รับชำระต้องมากกว่า 0 บาทค่ะ 💳',
+            'amount.required' => 'กรุณาระบุยอดเงินที่รับชำระ (บาท)',
+            'amount.integer' => 'ยอดเงินที่รับชำระต้องเป็นตัวเลขจำนวนเต็ม (บาท)',
+            'amount.min' => 'ยอดเงินที่รับชำระต้องมากกว่า 0 บาท',
         ];
     }
 }

@@ -399,7 +399,7 @@ class CheckinEvidenceTest extends TestCase
         $response->assertStatus(404)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบ',
             ]);
     }
 
@@ -422,7 +422,7 @@ class CheckinEvidenceTest extends TestCase
         $response->assertStatus(404)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบ',
             ]);
     }
 

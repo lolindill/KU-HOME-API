@@ -118,7 +118,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้ค่ะ 🥺',
+                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้',
             ]);
     }
 
@@ -193,7 +193,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้ค่ะ 🥺',
+                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้',
             ]);
     }
 
@@ -255,7 +255,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้ค่ะ 🥺',
+                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 2 คนของห้องประเภทนี้',
             ]);
     }
 
@@ -287,7 +287,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้ค่ะ 🥺',
+                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้',
             ]);
     }
 
@@ -353,7 +353,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้ค่ะ 🥺',
+                'message' => 'ผู้เข้าพักเกินจำนวนสูงสุด 1 คนของห้องประเภทนี้',
             ]);
     }
 
@@ -420,7 +420,7 @@ class GuestCapValidationTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงินค่ะ 🥺',
+                'message' => 'กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงิน',
             ]);
     }
 

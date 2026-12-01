@@ -129,7 +129,7 @@ class BookingRoomCapTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms']);
         $this->assertEquals(
-            'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ',
+            'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล',
             $response->json('errors')['booking_rooms'][0]
         );
     }
@@ -195,7 +195,7 @@ class BookingRoomCapTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms']);
         $this->assertEquals(
-            'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ',
+            'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล',
             $response->json('errors')['booking_rooms'][0]
         );
     }
@@ -224,7 +224,7 @@ class BookingRoomCapTest extends TestCase
         $response->assertStatus(422);
         $response->assertJson([
             'status' => 'error',
-            'message' => 'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ',
+            'message' => 'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล',
         ]);
 
         // Rooms count remains 3
@@ -275,7 +275,7 @@ class BookingRoomCapTest extends TestCase
         $response->assertStatus(422);
         $response->assertJson([
             'status' => 'error',
-            'message' => 'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ',
+            'message' => 'สามารถจองได้สูงสุด 4 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล',
         ]);
         $this->assertEquals(4, $booking->fresh()->bookingRooms()->count());
     }
@@ -369,7 +369,7 @@ class BookingRoomCapTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms']);
         $this->assertEquals(
-            'สามารถจองได้สูงสุด 2 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแลค่ะ',
+            'สามารถจองได้สูงสุด 2 ห้องต่อการจอง หากต้องการจองมากกว่านี้ กรุณาติดต่อผู้ดูแล',
             $response->json('errors')['booking_rooms'][0]
         );
     }

@@ -165,7 +165,7 @@ class ReportPdfExportTest extends TestCase
         $response->assertStatus(422);
         $response->assertJson([
             'status' => 'error',
-            'message' => 'format รองรับเฉพาะ xlsx หรือ pdf เท่านั้นค่ะ',
+            'message' => 'format รองรับเฉพาะ xlsx หรือ pdf เท่านั้น',
         ]);
     }
 

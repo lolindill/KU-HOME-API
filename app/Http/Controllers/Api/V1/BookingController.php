@@ -39,7 +39,7 @@ class BookingController extends Controller
             if (! $user) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ต้องล็อกอินในระบบ หรือระบุเลข Guest ID ค่ะนายท่าน!',
+                    'message' => 'ต้องล็อกอินในระบบ หรือระบุเลข Guest ID',
                 ], 401);
             }
 
@@ -69,7 +69,7 @@ class BookingController extends Controller
                     return response()->json([
                         'status' => 'error',
                         'message' => 'status filter ไม่ถูกต้อง: '.implode(', ', $invalid)
-                            .' (ใช้ได้: draft, pending, verify_error, paid, confirmed, complete) ค่ะนายท่าน 📋',
+                            .' (ใช้ได้: draft, pending, verify_error, paid, confirmed, complete)',
                     ], 422);
                 }
             }
@@ -91,7 +91,7 @@ class BookingController extends Controller
                     return response()->json([
                         'status' => 'error',
                         'message' => 'payment_type filter ไม่ถูกต้อง: '.implode(', ', $invalidTypes)
-                            .' (ใช้ได้: full, deposit, deferred) ค่ะนายท่าน 💳',
+                            .' (ใช้ได้: full, deposit, deferred)',
                     ], 422);
                 }
             }
@@ -111,7 +111,7 @@ class BookingController extends Controller
                     if (! Str::isUuid($organizationId)) {
                         return response()->json([
                             'status' => 'error',
-                            'message' => 'organization_id ต้องเป็น UUID ขององค์กรค่ะ 🏛️',
+                            'message' => 'organization_id ต้องเป็น UUID ขององค์กร',
                         ], 422);
                     }
 
@@ -142,7 +142,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ดึงข้อมูลสำเร็จแล้วค่ะนายท่าน! ✨',
+                'message' => 'ดึงข้อมูลสำเร็จแล้ว',
                 'user' => $user->id,
                 'search_criteria' => [
                     'term' => $term,
@@ -169,7 +169,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -182,7 +182,7 @@ class BookingController extends Controller
         try {
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนดำเนินการค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนดำเนินการ', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -190,12 +190,12 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
             if ($booking->status !== 'draft') {
-                throw new \Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝', 422);
+                throw new \Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้น', 422);
             }
 
             $request->validate([
@@ -207,7 +207,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ใส่โค้ดส่วนลดเรียบร้อยแล้วค่ะ! 🎟️',
+                'message' => 'ใส่โค้ดส่วนลดเรียบร้อยแล้ว',
                 'booking' => $updatedBooking->fresh(['bookingRooms.addon', 'confirmations.slipImage']),
             ], 200);
 
@@ -226,7 +226,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองที่ระบุ',
                 ], 404);
             }
 
@@ -234,7 +234,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการใส่โค้ดส่วนลด กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการใส่โค้ดส่วนลด กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -247,7 +247,7 @@ class BookingController extends Controller
         try {
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนดำเนินการค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนดำเนินการ', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -255,12 +255,12 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
             if ($booking->status !== 'draft') {
-                throw new \Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝', 422);
+                throw new \Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้น', 422);
             }
 
             $discountService = app(DiscountService::class);
@@ -268,7 +268,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้วค่ะ 🎟️',
+                'message' => 'ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้ว',
                 'booking' => $updatedBooking->fresh(['bookingRooms.addon', 'confirmations.slipImage']),
             ], 200);
 
@@ -284,7 +284,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองที่ระบุ',
                 ], 404);
             }
 
@@ -292,7 +292,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการลบโค้ดส่วนลด กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการลบโค้ดส่วนลด กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -319,7 +319,7 @@ class BookingController extends Controller
             // 🛑 Auth check
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนเพิ่มห้องค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนเพิ่มห้อง', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -328,13 +328,13 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
             // 🔒 Draft guard — เพิ่มห้องได้เฉพาะ draft state เท่านั้น
             if ($booking->status !== 'draft') {
-                throw new \Exception('ไม่สามารถเพิ่มห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะนายท่าน', 422);
+                throw new \Exception('ไม่สามารถเพิ่มห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             // 🚪 Room cap guard (ticket 02) — นับห้องเดิมจริงใน booking รวมกับห้องใหม่ที่ขอเพิ่ม (admin exempt)
@@ -353,7 +353,7 @@ class BookingController extends Controller
                 if (! empty($roomRequest['guests']) && is_array($roomRequest['guests'])) {
                     $roomType = RoomType::find($roomRequest['room_type_id']);
                     if ($roomType && count($roomRequest['guests']) > $roomType->max_guests) {
-                        throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้ค่ะ 🥺", 422);
+                        throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้", 422);
                     }
                 }
             }
@@ -401,7 +401,7 @@ class BookingController extends Controller
                     }
 
                     if (($existingBooked + $batchOverlapping) > $totalRooms) {
-                        throw new \Exception('ขออภัยค่ะนายท่าน ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าวค่ะ', 422);
+                        throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
                     }
                 }
             }
@@ -464,7 +464,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'เพิ่มห้องเข้าการจองเรียบร้อยแล้วค่ะ',
+                'message' => 'เพิ่มห้องเข้าการจองเรียบร้อยแล้ว',
                 'booking_id' => $booking->id,
                 'booking_rooms' => $bookingRoomsResponse,
                 'added_amount' => $addedAmount,
@@ -492,7 +492,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองที่ระบุ',
                 ], 404);
             }
 
@@ -500,7 +500,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการเพิ่มห้อง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการเพิ่มห้อง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -522,7 +522,7 @@ class BookingController extends Controller
             // 🛑 Auth check
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนลบรายการจองค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนลบรายการจอง', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -531,7 +531,7 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์ลบการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์ลบการจองนี้',
                 ], 403);
             }
 
@@ -539,20 +539,20 @@ class BookingController extends Controller
             if ($user->role !== 'admin' && ($booking->payment_type === 'deferred' || $booking->source === 'admin')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่สามารถลบการจองนี้ได้ — รายการจองแบบ deferred หรือสร้างโดยเจ้าหน้าที่ ต้องให้แอดมินเป็นผู้ยกเลิกค่ะ',
+                    'message' => 'ไม่สามารถลบการจองนี้ได้ — รายการจองแบบ deferred หรือสร้างโดยเจ้าหน้าที่ ต้องให้แอดมินเป็นผู้ยกเลิก',
                 ], 403);
             }
 
             // 🔒 Draft guard — ลบได้เฉพาะ draft เท่านั้น
             if ($booking->status !== 'draft') {
-                throw new \Exception('ไม่สามารถลบได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ (ชำระเงินหรือยืนยันแล้ว)', 422);
+                throw new \Exception('ไม่สามารถลบได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft (ชำระเงินหรือยืนยันแล้ว)', 422);
             }
 
             // 💳 (25/09/26, booking-payment-types): draft ที่มี payments row = มีเงินเข้าจริงแล้ว
             //    (เช่น เก็บมัดจำสดหน้าเคาน์เตอร์ระหว่างยัง draft) — hard-delete จะทำ ledger หาย
             //    เหตุผลเดียวกับ guard ของ CleanupExpiredDrafts (ticket 05 หัวข้อ 10)
             if ($booking->payments()->exists()) {
-                throw new \Exception('ไม่สามารถลบได้ — การจองนี้มีรายการชำระเงินบันทึกไว้แล้วค่ะ (ให้แอดมินตัดสินใจที่ front-desk) 💳', 422);
+                throw new \Exception('ไม่สามารถลบได้ — การจองนี้มีรายการชำระเงินบันทึกไว้แล้ว (ให้แอดมินตัดสินใจที่ front-desk)', 422);
             }
 
             if ($booking->additionalCharges()->exists()) {
@@ -564,7 +564,7 @@ class BookingController extends Controller
                 // 🌟 lock + re-check กัน race กับ confirm/verify ที่กำลัง draft→paid พร้อมกัน
                 $locked = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'draft') {
-                    throw new \Exception('ไม่สามารถลบได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ (ชำระเงินหรือยืนยันแล้ว)', 422);
+                    throw new \Exception('ไม่สามารถลบได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft (ชำระเงินหรือยืนยันแล้ว)', 422);
                 }
 
                 if ($locked->additionalCharges()->exists()) {
@@ -604,7 +604,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ลบรายการจองเรียบร้อยแล้วค่ะนายท่าน 🗑️',
+                'message' => 'ลบรายการจองเรียบร้อยแล้ว',
                 'booking_id' => $bookingId,
             ], 200);
 
@@ -621,7 +621,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองที่ระบุ',
                 ], 404);
             }
 
@@ -629,7 +629,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการลบรายการจอง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการลบรายการจอง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -665,7 +665,7 @@ class BookingController extends Controller
             // 🛑 Auth check
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนแก้ไขห้องค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนแก้ไขห้อง', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -674,7 +674,7 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && ! in_array($user->role, ['admin', 'staff'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
@@ -683,7 +683,7 @@ class BookingController extends Controller
 
             // 🔒 Draft guard — โหมดเดิม booking ต้องเป็น draft
             if (! $postPayment && $booking->status !== 'draft') {
-                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             // 🔒 BR ต้องอยู่ใต้ booking นี้จริง (ของ booking อื่น = 404)
@@ -703,22 +703,22 @@ class BookingController extends Controller
             // 🔒 BR guard — draft mode: BR ต้อง draft · post-payment mode: แก้ได้ก่อนเข้าพัก หรือ เข้าพักแล้ว (addon-only)
             if ($postPayment) {
                 if (! in_array($bookingRoom->status, ['draft', 'confirmed', 'checked_in'], true)) {
-                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้วค่ะ', 422);
+                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้ว', 422);
                 }
 
                 // 🚪 tier-endpoints-v2 (มติ v2 ข้อ 3): โหมด 2 (post-payment change-tier) ต้องไม่มี room_id
                 //    (🍳 19/11/26 ยกเว้น addon-only — แก้ addon บนห้องที่มีเลขแล้วก่อนเช็คอินได้ โดยไม่แตะ tier/เลขห้อง)
                 if (! $isCheckedIn) {
                     if ($request->has('room_id')) {
-                        throw new \Exception('ไม่สามารถระบุเลขห้องผ่านการแก้ไขห้องได้ กรุณาใช้ change-room ค่ะ 🚪', 422);
+                        throw new \Exception('ไม่สามารถระบุเลขห้องผ่านการแก้ไขห้องได้ กรุณาใช้ change-room', 422);
                     }
 
                     if ($bookingRoom->room_id !== null && ! $isAddonOnly) {
-                        throw new \Exception('ห้องนี้มีเลขห้องจัดไว้แล้ว ไม่สามารถแก้ไขประเภทห้องผ่านหน้านี้ได้ (รับเฉพาะ addon เท่านั้น) กรุณาใช้ change-room ค่ะ 🚪', 422);
+                        throw new \Exception('ห้องนี้มีเลขห้องจัดไว้แล้ว ไม่สามารถแก้ไขประเภทห้องผ่านหน้านี้ได้ (รับเฉพาะ addon เท่านั้น) กรุณาใช้ change-room', 422);
                     }
                 }
             } elseif ($bookingRoom->status !== 'draft') {
-                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             // 🔐 Role guard ละเอียดตามโหมด:
@@ -729,21 +729,21 @@ class BookingController extends Controller
                 if (! in_array($user->role, ['admin', 'staff'], true)) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'แก้ไขห้องที่เข้าพักแล้วต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นค่ะนายท่าน 🔒',
+                        'message' => 'แก้ไขห้องที่เข้าพักแล้วต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้น',
                     ], 403);
                 }
             } elseif ($postPayment) {
                 if (! in_array($user->role, ['admin', 'staff'], true)) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'แก้ไขห้องหลังชำระเงินแล้ว (surcharge) ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นค่ะนายท่าน 🔒',
+                        'message' => 'แก้ไขห้องหลังชำระเงินแล้ว (surcharge) ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้น',
                     ], 403);
                 }
             } else {
                 if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                        'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                     ], 403);
                 }
             }
@@ -752,7 +752,7 @@ class BookingController extends Controller
             if ($isCheckedIn) {
                 $disallowedKeys = array_diff(array_keys($validated), ['addons', 'extra_beds']);
                 if (! empty($disallowedKeys)) {
-                    throw new \Exception('ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨', 422);
+                    throw new \Exception('ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น', 422);
                 }
             }
 
@@ -762,7 +762,7 @@ class BookingController extends Controller
                 $locked = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
                 $lockedPostPayment = in_array($locked->status, ['paid', 'confirmed'], true);
                 if (! $lockedPostPayment && $locked->status !== 'draft') {
-                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
                 }
 
                 // 💳 ticket 10 — ยอดรวมก่อนแก้ (ใช้คำนวณส่วนต่าง surcharge)
@@ -817,10 +817,10 @@ class BookingController extends Controller
                         if ($roomType && $roomType->max_guests !== null && count($effectiveGuests) > $roomType->max_guests) {
                             $guestCount = count($effectiveGuests);
                             if ($postPayment && ! $isCheckedIn) {
-                                throw new \Exception("ผู้เข้าพัก {$guestCount} คน เกินจำนวนสูงสุดที่รองรับได้ ({$roomType->max_guests} คน) ของห้องประเภท {$roomType->name_en} — สามารถปรับลดผู้เข้าพักในคำขอแก้ไขนี้ หรือเลือกประเภทห้องอื่นได้ค่ะ 👥", 422);
+                                throw new \Exception("ผู้เข้าพัก {$guestCount} คน เกินจำนวนสูงสุดที่รองรับได้ ({$roomType->max_guests} คน) ของห้องประเภท {$roomType->name_en} — สามารถปรับลดผู้เข้าพักในคำขอแก้ไขนี้ หรือเลือกประเภทห้องอื่นได้", 422);
                             }
 
-                            throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้ค่ะ 🥺", 422);
+                            throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้", 422);
                         }
                     }
 
@@ -845,7 +845,7 @@ class BookingController extends Controller
 
                         // +1 = ห้องที่กำลังแก้ไขตัวเอง
                         if (($existingBooked + 1) > $totalRooms) {
-                            throw new \Exception('ขออภัยค่ะนายท่าน ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าวค่ะ', 422);
+                            throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
                         }
                     }
 
@@ -882,7 +882,7 @@ class BookingController extends Controller
                     if ($postPayment && ! $isCheckedIn && $targetMaxExtraBeds !== null) {
                         foreach ($extraBedsByNight as $night => $qty) {
                             if ($qty > $targetMaxExtraBeds) {
-                                throw new \Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$targetMaxExtraBeds} ต่อคืน) ค่ะ 🛏️", 422);
+                                throw new \Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$targetMaxExtraBeds} ต่อคืน)", 422);
                             }
                         }
                     }
@@ -971,7 +971,7 @@ class BookingController extends Controller
                     if ($isCheckedIn) {
                         if ($newTotal + $chargesTotal < $paidAmount) {
                             throw new \Exception(
-                                'ไม่สามารถลดยอดรวมต่ำกว่าเงินที่ชำระเข้ามาแล้วได้ (ชำระแล้ว '.$paidAmount.' บาท ยอดใหม่ '.($newTotal + $chargesTotal).' บาท) — ระบบไม่มีการคืนเงินค่ะ 💳',
+                                'ไม่สามารถลดยอดรวมต่ำกว่าเงินที่ชำระเข้ามาแล้วได้ (ชำระแล้ว '.$paidAmount.' บาท ยอดใหม่ '.($newTotal + $chargesTotal).' บาท) — ระบบไม่มีการคืนเงิน',
                                 422
                             );
                         }
@@ -1036,10 +1036,10 @@ class BookingController extends Controller
             $surchargeAmount = ($newTotal ?? $previousTotal) - $previousTotal;
 
             $successMessage = match (true) {
-                $isCheckedIn => 'เพิ่มหรือแก้ไข addon สำหรับห้องพักที่เข้าพักแล้วเรียบร้อยแล้วค่ะนายท่าน — ส่วนต่างราคาเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้ค่ะ 🍳',
-                $postPayment && $surchargeAmount === 0 => 'แก้ไขห้องหลังชำระเงินเรียบร้อยแล้ว — คงราคาเดิมไม่มีส่วนต่างค่ะ 💳',
-                $postPayment => 'แก้ไขห้องหลังชำระเงินเรียบร้อยแล้ว — ส่วนต่างราคาเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้ค่ะ 💳',
-                default => 'แก้ไขห้องเรียบร้อยแล้วค่ะ',
+                $isCheckedIn => 'เพิ่มหรือแก้ไข addon สำหรับห้องพักที่เข้าพักแล้วเรียบร้อยแล้ว — ส่วนต่างราคาเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้',
+                $postPayment && $surchargeAmount === 0 => 'แก้ไขห้องหลังชำระเงินเรียบร้อยแล้ว — คงราคาเดิมไม่มีส่วนต่าง',
+                $postPayment => 'แก้ไขห้องหลังชำระเงินเรียบร้อยแล้ว — ส่วนต่างราคาเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้',
+                default => 'แก้ไขห้องเรียบร้อยแล้ว',
             };
 
             return response()->json([
@@ -1070,7 +1070,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุ',
                 ], 404);
             }
 
@@ -1078,7 +1078,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการแก้ไขห้อง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการแก้ไขห้อง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -1105,7 +1105,7 @@ class BookingController extends Controller
             // 🛑 Auth check
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนแก้ไขห้องค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนแก้ไขห้อง', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -1114,13 +1114,13 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
             // 🔒 Draft guard — booking ต้องเป็น draft
             if ($booking->status !== 'draft') {
-                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             // 🔒 ทุก BR ต้องอยู่ใต้ booking นี้จริง (ของ booking อื่น = 404) — ดึงครั้งเดียว
@@ -1134,7 +1134,7 @@ class BookingController extends Controller
             // 🔒 Pre-flight: ทุกห้องต้องเป็น draft ก่อนแตะอะไร (all-or-nothing)
             foreach ($rooms as $room) {
                 if ($room->status !== 'draft') {
-                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft', 422);
                 }
             }
 
@@ -1143,7 +1143,7 @@ class BookingController extends Controller
                 // 🌟 lock + re-check กัน race กับ confirm/verify ระหว่างแก้ไข
                 $locked = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'draft') {
-                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                    throw new \Exception('ไม่สามารถแก้ไขห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
                 }
 
                 // 🎯 เตรียมข้อมูลรายห้อง: fields ที่จะ merge + effective (final) values
@@ -1202,7 +1202,7 @@ class BookingController extends Controller
                     //    (validation after:* เทียบฟิลด์ที่ไม่ได้ส่งมาไม่ได้ เช่น ส่งแต่ check_in
                     //     ทับ check_out เดิม หรือส่งแต่ check_out ก่อน check_in เดิม)
                     if (Carbon::parse($updates[$brId]['check_out'])->lte(Carbon::parse($updates[$brId]['check_in']))) {
-                        throw new \Exception('วันที่เช็คเอาท์ต้องอยู่หลังวันที่เช็คอินของห้องนั้นค่ะ', 422);
+                        throw new \Exception('วันที่เช็คเอาท์ต้องอยู่หลังวันที่เช็คอินของห้องนั้น', 422);
                     }
                 }
 
@@ -1216,7 +1216,7 @@ class BookingController extends Controller
                     if (! empty($effectiveGuests) && is_array($effectiveGuests)) {
                         $roomType = RoomType::find($effectiveTypeId);
                         if ($roomType && count($effectiveGuests) > $roomType->max_guests) {
-                            throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้ค่ะ 🥺", 422);
+                            throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้", 422);
                         }
                     }
                 }
@@ -1260,7 +1260,7 @@ class BookingController extends Controller
                     }
 
                     if (($existingBooked + $batchOverlapping) > $totalRooms) {
-                        throw new \Exception('ขออภัยค่ะนายท่าน ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าวค่ะ', 422);
+                        throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
                     }
                 }
 
@@ -1369,7 +1369,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'แก้ไขห้องเรียบร้อยแล้วค่ะ',
+                'message' => 'แก้ไขห้องเรียบร้อยแล้ว',
                 'booking_id' => $booking->id,
                 'booking_rooms' => $updatedRooms,
                 'total_amount' => $locked->fresh()->total_amount,
@@ -1388,7 +1388,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุ',
                 ], 404);
             }
 
@@ -1396,7 +1396,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการแก้ไขห้อง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการแก้ไขห้อง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -1416,7 +1416,7 @@ class BookingController extends Controller
             // 🛑 Auth check
             $user = $request->user('sanctum');
             if (! $user) {
-                throw new \Exception('กรุณาล็อกอินก่อนลบห้องค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนลบห้อง', 401);
             }
 
             $booking = Booking::findOrFail($bookingId);
@@ -1425,19 +1425,19 @@ class BookingController extends Controller
             if ($booking->user_id !== $user->id && $user->role !== 'admin') {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์แก้ไขการจองนี้',
                 ], 403);
             }
 
             // 🔒 Draft guard — booking ต้องเป็น draft
             if ($booking->status !== 'draft') {
-                throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             // 🔒 BR ต้องอยู่ใต้ booking นี้จริง (ของ booking อื่น = 404)
             $bookingRoom = $booking->bookingRooms()->where('id', $bookingRoomId)->firstOrFail();
             if ($bookingRoom->status !== 'draft') {
-                throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากห้องไม่ได้อยู่ในสถานะ draft', 422);
             }
 
             if ($bookingRoom->additionalCharges()->exists()) {
@@ -1449,12 +1449,12 @@ class BookingController extends Controller
                 // 🌟 lock + re-check กัน race กับ confirm/verify ระหว่างลบ
                 $locked = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status !== 'draft') {
-                    throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft ค่ะ', 422);
+                    throw new \Exception('ไม่สามารถลบห้องได้ เนื่องจากการจองไม่ได้อยู่ในสถานะ draft', 422);
                 }
 
                 // 🔒 ห้องสุดท้าย → ห้ามลบ ให้ลบทั้ง booking แทน
                 if ($locked->bookingRooms()->count() <= 1) {
-                    throw new \Exception('ไม่สามารถลบห้องสุดท้ายของการจองได้ค่ะ — ให้ลบทั้งรายการจอง (DELETE /bookings/{bookingId}) แทนนะคะ', 422);
+                    throw new \Exception('ไม่สามารถลบห้องสุดท้ายของการจองได้ — ให้ลบทั้งรายการจอง (DELETE /bookings/{bookingId}) แทน', 422);
                 }
 
                 $bookingRoom->addon()?->delete();
@@ -1482,7 +1482,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ลบห้องออกจากการจองเรียบร้อยแล้วค่ะ',
+                'message' => 'ลบห้องออกจากการจองเรียบร้อยแล้ว',
                 'booking_id' => $booking->id,
                 'remaining_rooms' => $locked->bookingRooms()->count(),
                 'total_amount' => $locked->fresh()->total_amount,
@@ -1501,7 +1501,7 @@ class BookingController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองหรือห้องที่ระบุ',
                 ], 404);
             }
 
@@ -1509,7 +1509,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการลบห้อง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการลบห้อง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -1525,7 +1525,7 @@ class BookingController extends Controller
             // 🌟 Refactor (18/06/26): Guest/Non-member ใช้งานไม่ได้แล้ว — เช็คแค่ user ที่ล็อกอิน
             $userId = $request->user('sanctum')?->id;
             if (! $userId) {
-                throw new \Exception('กรุณาล็อกอินก่อนทำการจองค่ะนายท่าน! 🔒', 401);
+                throw new \Exception('กรุณาล็อกอินก่อนทำการจอง', 401);
             }
 
             // 💳 (25/09/26, booking-payment-types ticket 01/05): ตั้ง payment_type/deposit_amount
@@ -1535,19 +1535,19 @@ class BookingController extends Controller
             $depositAmount = $validated['deposit_amount'] ?? null;
             if ($paymentType !== null || $depositAmount !== null) {
                 if (! $user || ! in_array($user->role, ['admin', 'system'], true)) {
-                    throw new \Exception('การตั้งประเภทการชำระเงิน / ยอดมัดจำ สำหรับแอดมินเท่านั้นค่ะนายท่าน 🔒', 403);
+                    throw new \Exception('การตั้งประเภทการชำระเงิน / ยอดมัดจำ สำหรับแอดมินเท่านั้น', 403);
                 }
             }
             // ยอดมัดจำมีความหมายเฉพาะ deposit — กันความหมายคลุมเครือ
             if ($depositAmount !== null && $paymentType !== 'deposit') {
-                throw new \Exception('ส่ง deposit_amount ได้เฉพาะเมื่อ payment_type = deposit เท่านั้นค่ะ 💳', 422);
+                throw new \Exception('ส่ง deposit_amount ได้เฉพาะเมื่อ payment_type = deposit เท่านั้น', 422);
             }
 
             // 📊 (05/10/26, excel-reports ticket 09): ตั้ง invoice_requested_at / special_request /
             //    comment / is_complimentary ได้ admin/system เท่านั้น (403 ถ้า role อื่นส่งมา)
             if ($request->hasAny(['invoice_requested_at', 'special_request', 'comment', 'is_complimentary'])) {
                 if (! $user || ! in_array($user->role, ['admin', 'system'], true)) {
-                    throw new \Exception('การตั้งข้อมูล invoice_requested_at / special_request / comment / is_complimentary สำหรับแอดมินเท่านั้นค่ะนายท่าน 🔒', 403);
+                    throw new \Exception('การตั้งข้อมูล invoice_requested_at / special_request / comment / is_complimentary สำหรับแอดมินเท่านั้น', 403);
                 }
             }
 
@@ -1558,7 +1558,7 @@ class BookingController extends Controller
             //    ⚠️ ตัดสินโหมดจาก sanctum role เท่านั้น — ห้ามใช้ field 'source' ตามธรรมเนียม BookingRule
             $isAdmin = $user !== null && $user->role === 'admin';
             if ($request->filled('user') && ! $isAdmin) {
-                throw new \Exception('การระบุ user ปลายทาง (จองแทน) สำหรับแอดมินเท่านั้นค่ะนายท่าน 🔒', 403);
+                throw new \Exception('การระบุ user ปลายทาง (จองแทน) สำหรับแอดมินเท่านั้น', 403);
             }
 
             $bookingUserId = $userId;
@@ -1577,24 +1577,24 @@ class BookingController extends Controller
             $customerEmail = $validated['customer_email'] ?? null;
 
             if (($organize !== '' || $customerName !== null || $customerPhone !== null || $customerEmail !== null) && ! $isAdmin) {
-                throw new \Exception('การจองให้องค์กร / ระบุผู้ติดต่อ (organize, customer_name) สำหรับแอดมินเท่านั้นค่ะนายท่าน 🔒', 403);
+                throw new \Exception('การจองให้องค์กร / ระบุผู้ติดต่อ (organize, customer_name) สำหรับแอดมินเท่านั้น', 403);
             }
 
             $organizationId = null;
             if ($organize !== '') {
                 if ($request->filled('user')) {
-                    throw new \Exception('ส่ง user และ organize พร้อมกันไม่ได้ — เลือกจองแทน user หรือจองให้องค์กรอย่างใดอย่างหนึ่งค่ะ 🏛️', 422);
+                    throw new \Exception('ส่ง user และ organize พร้อมกันไม่ได้ — เลือกจองแทน user หรือจองให้องค์กรอย่างใดอย่างหนึ่ง', 422);
                 }
                 if (($validated['source'] ?? null) !== 'admin') {
-                    throw new \Exception('จองให้องค์กรต้องใช้ source = admin เท่านั้นค่ะ 🏛️', 422);
+                    throw new \Exception('จองให้องค์กรต้องใช้ source = admin เท่านั้น', 422);
                 }
                 if ($customerName === null || trim((string) $customerName) === '') {
-                    throw new \Exception('จองให้องค์กรต้องระบุ customer_name (ผู้ติดต่อ/ผู้เข้าพัก) ด้วยค่ะ 🏛️', 422);
+                    throw new \Exception('จองให้องค์กรต้องระบุ customer_name (ผู้ติดต่อ/ผู้เข้าพัก) ด้วย', 422);
                 }
 
                 $organization = Organization::where('erp', $organize)->first();
                 if (! $organization || ! $organization->is_active) {
-                    throw new \Exception('ไม่พบองค์กรตามรหัสที่ระบุ หรือองค์กรนี้ปิดใช้งานอยู่ค่ะ 🏛️', 422);
+                    throw new \Exception('ไม่พบองค์กรตามรหัสที่ระบุ หรือองค์กรนี้ปิดใช้งานอยู่', 422);
                 }
 
                 $organizationId = $organization->id;
@@ -1609,7 +1609,7 @@ class BookingController extends Controller
                     ->exists();
 
                 if ($hasDraft) {
-                    throw new \Exception('มีรายการจองที่รอชำระเงินอยู่คะ กรุณาทำรายการเดิมให้เสร็จสิ้นก่อนนะคะ', 422);
+                    throw new \Exception('มีรายการจองที่รอชำระเงินอยู่ กรุณาทำรายการเดิมให้เสร็จสิ้นก่อน', 422);
                 }
             }
 
@@ -1618,7 +1618,7 @@ class BookingController extends Controller
                 if (! empty($roomRequest['guests']) && is_array($roomRequest['guests'])) {
                     $roomType = RoomType::find($roomRequest['room_type_id']);
                     if ($roomType && count($roomRequest['guests']) > $roomType->max_guests) {
-                        throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้ค่ะ 🥺", 422);
+                        throw new \Exception("ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้", 422);
                     }
                 }
             }
@@ -1667,7 +1667,7 @@ class BookingController extends Controller
                     }
 
                     if (($existingBooked + $batchOverlapping) > $totalRooms) {
-                        throw new \Exception('ขออภัยค่ะนายท่าน ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าวค่ะ', 422);
+                        throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
                     }
                 }
             }
@@ -1812,7 +1812,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการสร้างการจอง กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการสร้างการจอง กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -1914,7 +1914,7 @@ class BookingController extends Controller
             if (! $user) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'กรุณาเข้าสู่ระบบก่อนนะคะนายท่าน!',
+                    'message' => 'กรุณาเข้าสู่ระบบก่อน',
                 ], 401);
             }
 
@@ -1930,27 +1930,27 @@ class BookingController extends Controller
             if ($user->role !== 'admin' && $booking->user_id !== $user->id) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'นายท่านไม่มีสิทธิ์ดูข้อมูลการจองของผู้อื่นนะคะ! 🔒',
+                    'message' => 'คุณไม่มีสิทธิ์ดูข้อมูลการจองของผู้อื่น',
                 ], 403);
             }
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ดึงข้อมูลการจองเรียบร้อยแล้วค่ะ! ✨',
+                'message' => 'ดึงข้อมูลการจองเรียบร้อยแล้ว',
                 'booking' => $booking,
             ], 200);
 
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบรหัสการจองนี้ในระบบค่ะนายท่าน 🔎',
+                'message' => 'ไม่พบรหัสการจองนี้ในระบบ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Failed to show booking: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -2015,7 +2015,7 @@ class BookingController extends Controller
             if ($e->getCode() === 422) {
                 throw new \Exception(
                     'การแก้ไขทำให้การจองไม่เข้าเกณฑ์โค้ด '.$booking->discount_code.' อีกต่อไป — '.
-                    'กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้งค่ะ',
+                    'กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้ง',
                     422
                 );
             }

@@ -740,7 +740,7 @@ class TierChangeFamilyTest extends TestCase
                 'addons' => ['breakfast_sets' => ['set_200' => 1]],
             ])
             ->assertStatus(422)
-            ->assertJsonPath('message', 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨');
+            ->assertJsonPath('message', 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น');
     }
 
     public function test_apply_new_rate_rejects_non_boolean_on_both_endpoints(): void

@@ -3,6 +3,7 @@
 namespace App\Services\ReportExcel;
 
 use App\Services\ReportExcel\Contracts\ReportData;
+use Carbon\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
@@ -98,11 +99,11 @@ abstract class BaseReportData implements ReportData
                 'date',
                 'after_or_equal:'.$fromKey,
                 function (string $attribute, mixed $value, \Closure $fail) use ($fromKey, $max) {
-                    $from = \Carbon\Carbon::parse(request()->input($fromKey));
-                    $to = \Carbon\Carbon::parse($value);
+                    $from = Carbon::parse(request()->input($fromKey));
+                    $to = Carbon::parse($value);
 
                     if ($from->startOfDay()->diffInDays($to->startOfDay()) > $max) {
-                        $fail("ช่วงวันที่ของรายงานยาวเกิน {$max} วัน (ไม่เกิน 1 ปีต่อการ export) ค่ะ 📅");
+                        $fail("ช่วงวันที่ของรายงานยาวเกิน {$max} วัน (ไม่เกิน 1 ปีต่อการ export)");
                     }
                 },
             ],

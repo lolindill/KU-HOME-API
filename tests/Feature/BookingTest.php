@@ -392,7 +392,7 @@ class BookingTest extends TestCase
         $response->assertStatus(404)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูล Booking ที่ระบุในระบบค่ะนายท่าน โปรดตรวจสอบ ID อีกครั้งนะคะ',
+                'message' => 'ไม่พบข้อมูล Booking ที่ระบุในระบบ โปรดตรวจสอบ ID อีกครั้ง',
             ]);
     }
 
@@ -554,7 +554,7 @@ class BookingTest extends TestCase
         $this->actingAsUser();
         $response = $this->getJson('/api/v1/bookings?term=202611-00099');
         $response->assertStatus(200);
-        $this->assertCount(0, $response->json('bookings'), 'ค้นเลข confirmation ของคนอื่น ต้องไม่เห็นบิลค่ะ');
+        $this->assertCount(0, $response->json('bookings'), 'ค้นเลข confirmation ของคนอื่น ต้องไม่เห็นบิล');
     }
 
     // ============================================
@@ -2850,7 +2850,7 @@ class BookingTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'การแก้ไขทำให้การจองไม่เข้าเกณฑ์โค้ด STAYWINDOW อีกต่อไป — กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้งค่ะ');
+            ->assertJsonPath('message', 'การแก้ไขทำให้การจองไม่เข้าเกณฑ์โค้ด STAYWINDOW อีกต่อไป — กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้ง');
 
         // วันที่ของห้องเดิมต้องถูก rollback
         $this->assertEquals(now()->addDays(2)->toDateString(), $br->fresh()->check_in->toDateString());
@@ -2898,7 +2898,7 @@ class BookingTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('status', 'error')
-            ->assertJsonPath('message', 'การแก้ไขทำให้การจองไม่เข้าเกณฑ์โค้ด BATCHWIN อีกต่อไป — กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้งค่ะ');
+            ->assertJsonPath('message', 'การแก้ไขทำให้การจองไม่เข้าเกณฑ์โค้ด BATCHWIN อีกต่อไป — กรุณาลบโค้ดส่วนลดก่อน (DELETE /bookings/'.$booking->id.'/discount-code) แล้วลองแก้ไขอีกครั้ง');
     }
 
     // 🌟 Refactor (18/06/26): lookup & requestPaymentForGuest routes ถูกลบแล้ว — ไม่มี public guest access

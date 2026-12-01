@@ -44,7 +44,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || $user->role !== 'admin') {
-            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะดูรายการงานทั้งหมดได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะดูรายการงานทั้งหมดได้');
         }
 
         $query = HousekeepingTask::with(['room.roomType', 'assignee']);
@@ -74,7 +74,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || $user->role !== 'admin') {
-            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะสร้างงานได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะสร้างงานได้');
         }
 
         $validated = $request->validated();
@@ -87,7 +87,7 @@ class DashboardController extends Controller
                 ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
                 ->exists();
             if ($activeExists) {
-                throw new \Exception('ห้องนี้มีงานที่กำลังดำเนินการอยู่แล้วค่ะ กรุณาปิดงานเดิมก่อนสร้างใหม่', 422);
+                throw new \Exception('ห้องนี้มีงานที่กำลังดำเนินการอยู่แล้ว กรุณาปิดงานเดิมก่อนสร้างใหม่', 422);
             }
 
             $task = HousekeepingTask::create([
@@ -105,7 +105,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'สร้างงาน housekeeping สำเร็จแล้วค่ะนายท่าน!',
+                'message' => 'สร้างงาน housekeeping สำเร็จแล้ว',
                 'task' => $this->serializeTask($task),
             ], 201);
 
@@ -117,7 +117,7 @@ class DashboardController extends Controller
 
             $message = $statusCode === 422
                 ? $e->getMessage()
-                : 'เกิดข้อผิดพลาดในการสร้างงาน กรุณาลองใหม่อีกครั้งค่ะ';
+                : 'เกิดข้อผิดพลาดในการสร้างงาน กรุณาลองใหม่อีกครั้ง';
 
             return response()->json(['status' => 'error', 'message' => $message], $statusCode);
         }
@@ -130,7 +130,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || $user->role !== 'admin') {
-            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะ assign งานได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะ assign งานได้');
         }
 
         $validated = $request->validated();
@@ -145,7 +145,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Assign งานให้แม่บ้านเรียบร้อยค่ะ!',
+                'message' => 'Assign งานให้แม่บ้านเรียบร้อย',
                 'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
             ]);
 
@@ -154,7 +154,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบงานที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
             ], 404);
 
         } catch (\Exception $e) {
@@ -167,7 +167,7 @@ class DashboardController extends Controller
                 'status' => 'error',
                 'message' => $statusCode === 422
                     ? $e->getMessage()
-                    : 'เกิดข้อผิดพลาดในการ assign งาน กรุณาลองใหม่ค่ะ',
+                    : 'เกิดข้อผิดพลาดในการ assign งาน กรุณาลองใหม่',
             ], $statusCode);
         }
     }
@@ -183,7 +183,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูงานที่ยังไม่มีคนรับได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูงานที่ยังไม่มีคนรับได้');
         }
 
         $tasks = HousekeepingTask::with(['room.roomType'])
@@ -207,7 +207,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะ accept งานได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะ accept งานได้');
         }
 
         try {
@@ -215,7 +215,7 @@ class DashboardController extends Controller
 
             // แม่บ้านไม่สามารถ accept งานที่ถูก assign ให้แม่บ้านคนอื่นไปแล้วได้
             if ($user->role === 'housekeeping' && $task->assigned_to !== null && $task->assigned_to !== $user->id) {
-                return $this->forbidden('ไม่มีสิทธิ์รับงานนี้เนื่องจากมอบหมายให้ผู้อื่นแล้วค่ะ');
+                return $this->forbidden('ไม่มีสิทธิ์รับงานนี้เนื่องจากมอบหมายให้ผู้อื่นแล้ว');
             }
 
             DB::beginTransaction();
@@ -226,7 +226,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'รับงานเรียบร้อยแล้วค่ะ! เริ่มทำได้เลยนะคะ ✨',
+                'message' => 'รับงานเรียบร้อยแล้ว เริ่มทำได้เลย',
                 'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
             ]);
 
@@ -235,7 +235,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบงานที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
             ], 404);
 
         } catch (\Exception $e) {
@@ -248,7 +248,7 @@ class DashboardController extends Controller
                 'status' => 'error',
                 'message' => $statusCode === 422
                     ? $e->getMessage()
-                    : 'เกิดข้อผิดพลาดในการรับงาน กรุณาลองใหม่ค่ะ',
+                    : 'เกิดข้อผิดพลาดในการรับงาน กรุณาลองใหม่',
             ], $statusCode);
         }
     }
@@ -261,7 +261,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปเดตสถานะงานได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปเดตสถานะงานได้');
         }
 
         $validated = $request->validate([
@@ -277,7 +277,7 @@ class DashboardController extends Controller
 
             // แม่บ้านอัปเดตสถานะได้เฉพาะงานที่ได้รับมอบหมายเท่านั้น (คนอื่น 403)
             if ($user->role === 'housekeeping' && $task->assigned_to !== $user->id) {
-                return $this->forbidden('ไม่มีสิทธิ์อัปเดตสถานะสำหรับงานนี้ค่ะ');
+                return $this->forbidden('ไม่มีสิทธิ์อัปเดตสถานะสำหรับงานนี้');
             }
 
             DB::beginTransaction();
@@ -319,10 +319,10 @@ class DashboardController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => $status === null
-                    ? 'บันทึก checklist เรียบร้อยค่ะ 🧹'
+                    ? 'บันทึก checklist เรียบร้อย'
                     : ($status === 'done'
-                        ? 'งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้วค่ะ 💖'
-                        : 'เริ่มทำงานแล้วค่ะ!'),
+                        ? 'งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้ว'
+                        : 'เริ่มทำงานแล้ว'),
                 'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
                 'new_room_status' => $roomStatus,
             ]);
@@ -332,7 +332,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบงานที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
             ], 404);
 
         } catch (\Exception $e) {
@@ -345,7 +345,7 @@ class DashboardController extends Controller
                 'status' => 'error',
                 'message' => $statusCode === 422
                     ? $e->getMessage()
-                    : 'เกิดข้อผิดพลาดในการอัปเดตสถานะ กรุณาลองใหม่ค่ะ',
+                    : 'เกิดข้อผิดพลาดในการอัปเดตสถานะ กรุณาลองใหม่',
             ], $statusCode);
         }
     }
@@ -360,20 +360,20 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปโหลดรูปภาพได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปโหลดรูปภาพได้');
         }
 
         $task = HousekeepingTask::find($id);
         if (! $task) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบงานที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
             ], 404);
         }
 
         // แม่บ้านอัปโหลดได้เฉพาะ task ที่ได้รับมอบหมายเท่านั้น (คนอื่น 403)
         if ($user->role === 'housekeeping' && $task->assigned_to !== $user->id) {
-            return $this->forbidden('ไม่มีสิทธิ์อัปโหลดรูปภาพสำหรับงานนี้ค่ะ');
+            return $this->forbidden('ไม่มีสิทธิ์อัปโหลดรูปภาพสำหรับงานนี้');
         }
 
         $request->validate([
@@ -396,7 +396,7 @@ class DashboardController extends Controller
         if (empty($files)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'กรุณาแนบไฟล์รูปภาพค่ะนายท่าน',
+                'message' => 'กรุณาแนบไฟล์รูปภาพ',
             ], 422);
         }
 
@@ -406,7 +406,7 @@ class DashboardController extends Controller
             if ($currentCount + count($files) > 5) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "หมวด {$category} สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task ค่ะ (ปัจจุบันมี {$currentCount} ภาพ)",
+                    'message' => "หมวด {$category} สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task (ปัจจุบันมี {$currentCount} ภาพ)",
                 ], 422);
             }
         }
@@ -455,7 +455,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'อัปโหลดรูปภาพงานทำความสะอาดเรียบร้อยค่ะ ✨',
+                'message' => 'อัปโหลดรูปภาพงานทำความสะอาดเรียบร้อย',
                 'photo' => count($photoPayload) === 1 ? $photoPayload[0] : null,
                 'photos' => $photoPayload,
                 'task_id' => $task->id,
@@ -471,7 +471,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ กรุณาลองใหม่อีกครั้งค่ะ',
+                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -484,20 +484,20 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูรูปภาพได้ค่ะ');
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูรูปภาพได้');
         }
 
         $task = HousekeepingTask::find($id);
         if (! $task) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบงานที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
             ], 404);
         }
 
         // แม่บ้านดูได้เฉพาะ task ตัวเอง (admin ดูได้ทั้งหมด)
         if ($user->role === 'housekeeping' && $task->assigned_to !== $user->id) {
-            return $this->forbidden('ไม่มีสิทธิ์ดูรูปภาพของงานนี้ค่ะ');
+            return $this->forbidden('ไม่มีสิทธิ์ดูรูปภาพของงานนี้');
         }
 
         $query = $task->photos()->orderBy('created_at', 'asc');

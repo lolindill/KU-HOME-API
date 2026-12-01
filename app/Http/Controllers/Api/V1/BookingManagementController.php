@@ -42,7 +42,7 @@ class BookingManagementController extends Controller
         try {
             $user = $request->user('sanctum');
             if (! $user || ! in_array($user->role, ['admin', 'system'], true)) {
-                throw new \Exception('ต้องเป็นแอดมินเท่านั้นถึงจะแก้ประเภทการชำระเงินได้ค่ะนายท่าน 🔒', 403);
+                throw new \Exception('ต้องเป็นแอดมินเท่านั้นถึงจะแก้ประเภทการชำระเงินได้', 403);
             }
 
             $booking = Booking::findOrFail($id);
@@ -67,7 +67,7 @@ class BookingManagementController extends Controller
 
                 // cross-field: deposit_amount มีความหมายเฉพาะ deposit
                 if ($request->has('deposit_amount') && $validated['deposit_amount'] !== null && $effectiveType !== 'deposit') {
-                    throw new \Exception('ส่ง deposit_amount ได้เฉพาะเมื่อ payment_type = deposit เท่านั้นค่ะ 💳', 422);
+                    throw new \Exception('ส่ง deposit_amount ได้เฉพาะเมื่อ payment_type = deposit เท่านั้น', 422);
                 }
 
                 // 🏛️ ticket 07 — attach/switch/detach identity (validation ชุดเดียวกับ POST /bookings, ticket 03)
@@ -85,13 +85,13 @@ class BookingManagementController extends Controller
                     $contradicting = collect(['customer_name', 'customer_phone', 'customer_email'])
                         ->first(fn ($field) => filled($request->input($field)));
                     if ($attachUserId !== null || $organizeCode !== '' || $contradicting !== null) {
-                        throw new \Exception('ส่ง detach_identity พร้อม user/organize/customer_* ค่าใหม่ไม่ได้ — เลือกถอด identity หรือ attach อย่างใดอย่างหนึ่งค่ะ 🏛️', 422);
+                        throw new \Exception('ส่ง detach_identity พร้อม user/organize/customer_* ค่าใหม่ไม่ได้ — เลือกถอด identity หรือ attach อย่างใดอย่างหนึ่ง', 422);
                     }
                 }
                 $identityChanged = false;
 
                 if ($attachUserId !== null && $organizeCode !== '') {
-                    throw new \Exception('ส่ง user และ organize พร้อมกันไม่ได้ — เลือกจองแทน user หรือจองให้องค์กรอย่างใดอย่างหนึ่งค่ะ 🏛️', 422);
+                    throw new \Exception('ส่ง user และ organize พร้อมกันไม่ได้ — เลือกจองแทน user หรือจองให้องค์กรอย่างใดอย่างหนึ่ง', 422);
                 }
 
                 if ($attachUserId !== null) {
@@ -105,11 +105,11 @@ class BookingManagementController extends Controller
                 } elseif ($organizeCode !== '') {
                     // 🏛️ attach/switch org — erp lookup เป็น FK (replaceability contract, ticket 01)
                     if (($validated['customer_name'] ?? null) === null || trim((string) $validated['customer_name']) === '') {
-                        throw new \Exception('จองให้องค์กรต้องระบุ customer_name (ผู้ติดต่อ/ผู้เข้าพัก) ด้วยค่ะ 🏛️', 422);
+                        throw new \Exception('จองให้องค์กรต้องระบุ customer_name (ผู้ติดต่อ/ผู้เข้าพัก) ด้วย', 422);
                     }
                     $organization = Organization::where('erp', $organizeCode)->first();
                     if (! $organization || ! $organization->is_active) {
-                        throw new \Exception('ไม่พบองค์กรตามรหัสที่ระบุ หรือองค์กรนี้ปิดใช้งานอยู่ค่ะ 🏛️', 422);
+                        throw new \Exception('ไม่พบองค์กรตามรหัสที่ระบุ หรือองค์กรนี้ปิดใช้งานอยู่', 422);
                     }
                     $locked->user_id = null;
                     $locked->organization_id = $organization->id;
@@ -201,8 +201,8 @@ class BookingManagementController extends Controller
                 return response()->json([
                     'status' => 'success',
                     'message' => $touchesCustomer
-                        ? 'อัปเดตข้อมูลการชำระเงิน/ผู้เข้าพักเรียบร้อยแล้วค่ะ 💳🏛️'
-                        : 'แก้ไขข้อมูลการชำระเงินเรียบร้อยแล้วค่ะ 💳',
+                        ? 'อัปเดตข้อมูลการชำระเงิน/ผู้เข้าพักเรียบร้อยแล้ว'
+                        : 'แก้ไขข้อมูลการชำระเงินเรียบร้อยแล้ว',
                     'booking' => $fresh,
                     'total_amount' => $fresh->total_amount,
                     'payment_type' => $fresh->payment_type,
@@ -232,7 +232,7 @@ class BookingManagementController extends Controller
             if ($e instanceof ModelNotFoundException) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายการจองที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายการจองที่ระบุ',
                 ], 404);
             }
 
@@ -240,7 +240,7 @@ class BookingManagementController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลการชำระเงิน กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลการชำระเงิน กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -255,11 +255,11 @@ class BookingManagementController extends Controller
     private function assertUpdatePaymentGroupGuards(string $status, bool $touchesPayment, bool $touchesCustomer): void
     {
         if ($touchesPayment && $status !== 'draft') {
-            throw new \Exception('แก้ไขประเภทการชำระเงินได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ (หลังส่งสลิป/ยืนยันแล้วแก้ไม่ได้) 📝', 422);
+            throw new \Exception('แก้ไขประเภทการชำระเงินได้เฉพาะการจองสถานะ draft เท่านั้น (หลังส่งสลิป/ยืนยันแล้วแก้ไม่ได้)', 422);
         }
 
         if ($touchesCustomer && in_array($status, ['complete', 'no_show'], true)) {
-            throw new \Exception('แก้ไขข้อมูลผู้เข้าพัก/องค์กรได้จนถึง checked_in เท่านั้น — การจองสถานะ complete/no_show แก้ไม่ได้แล้วค่ะ 🏛️', 422);
+            throw new \Exception('แก้ไขข้อมูลผู้เข้าพัก/องค์กรได้จนถึง checked_in เท่านั้น — การจองสถานะ complete/no_show แก้ไม่ได้แล้ว', 422);
         }
     }
 
@@ -284,7 +284,7 @@ class BookingManagementController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "อัปเดตสถานะเป็น {$newStatus} โดยคุณ {$userRole} เรียบร้อยแล้วค่ะ",
+                'message' => "อัปเดตสถานะเป็น {$newStatus} โดยคุณ {$userRole} เรียบร้อยแล้ว",
                 'booking_id' => $booking->id,
                 'booking_status' => $fresh->status,
                 // 💳 (25/09/26) envelope 4 field — deferred อนุมัติผ่าน endpoint นี้ (draft → confirmed)
@@ -299,7 +299,7 @@ class BookingManagementController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบค่ะนายท่าน โปรดตรวจสอบ ID อีกครั้งนะคะ",
+                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบ โปรดตรวจสอบ ID อีกครั้ง",
             ], 404);
 
         } catch (\Exception $e) {
@@ -311,7 +311,7 @@ class BookingManagementController extends Controller
             //    (คอนเวนชัน AGENTS.md: generic message + Log::error)
             $message = $statusCode >= 400 && $statusCode < 500
                 ? $e->getMessage()
-                : 'เกิดข้อผิดพลาดภายในระบบ โปรดลองอีกครั้งในภายหลังค่ะ';
+                : 'เกิดข้อผิดพลาดภายในระบบ โปรดลองอีกครั้งในภายหลัง';
 
             return response()->json([
                 'status' => 'error',
@@ -362,7 +362,7 @@ class BookingManagementController extends Controller
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูล Booking ที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบข้อมูล Booking ที่ระบุในระบบ',
             ], 404);
         }
     }

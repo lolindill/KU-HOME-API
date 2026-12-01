@@ -29,14 +29,14 @@ class DiscountController extends Controller
         if (! $discount) {
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบโค้ดส่วนลด {$code} ในระบบค่ะ 🔎",
+                'message' => "ไม่พบโค้ดส่วนลด {$code} ในระบบ",
             ], 422);
         }
 
         if (! $discount->is_active) {
             return response()->json([
                 'status' => 'error',
-                'message' => "โค้ด {$discount->code} ถูกปิดใช้งานแล้วค่ะ 🙅♀️",
+                'message' => "โค้ด {$discount->code} ถูกปิดใช้งานแล้ว",
             ], 422);
         }
 
@@ -44,14 +44,14 @@ class DiscountController extends Controller
         if ($discount->usable_from && $now->lt($discount->usable_from)) {
             return response()->json([
                 'status' => 'error',
-                'message' => "โค้ด {$discount->code} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ {$discount->usable_from->format('Y-m-d H:i')})",
+                'message' => "โค้ด {$discount->code} ยังไม่ถึงช่วงเวลาใช้งาน (ใช้ได้ตั้งแต่ {$discount->usable_from->format('Y-m-d H:i')})",
             ], 422);
         }
 
         if ($discount->usable_until && $now->gt($discount->usable_until)) {
             return response()->json([
                 'status' => 'error',
-                'message' => "โค้ด {$discount->code} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง {$discount->usable_until->format('Y-m-d H:i')})",
+                'message' => "โค้ด {$discount->code} หมดเขตใช้งานแล้ว (ใช้ได้ถึง {$discount->usable_until->format('Y-m-d H:i')})",
             ], 422);
         }
 
@@ -63,7 +63,7 @@ class DiscountController extends Controller
                 if ($checkIn->lt($discount->stay_from) || $checkOut->gt($discount->stay_until)) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => "ช่วงเข้าพักไม่อยู่ในเขตของโค้ดค่ะ (พักได้ {$discount->stay_from->format('Y-m-d')} ถึง {$discount->stay_until->format('Y-m-d')}) 📅",
+                        'message' => "ช่วงเข้าพักไม่อยู่ในเขตของโค้ด (พักได้ {$discount->stay_from->format('Y-m-d')} ถึง {$discount->stay_until->format('Y-m-d')})",
                     ], 422);
                 }
             }
@@ -84,20 +84,20 @@ class DiscountController extends Controller
         if ($globalMax !== null && $globalUsed >= $globalMax) {
             return response()->json([
                 'status' => 'error',
-                'message' => "โค้ด {$discount->code} ถูกใช้ครบโควตาแล้วค่ะ",
+                'message' => "โค้ด {$discount->code} ถูกใช้ครบโควตาแล้ว",
             ], 422);
         }
 
         if ($perUserMax !== null && $userUsed >= $perUserMax) {
             return response()->json([
                 'status' => 'error',
-                'message' => "นายท่านใช้โค้ด {$discount->code} ครบโควตาต่อคนแล้วค่ะ ({$perUserMax} ห้อง)",
+                'message' => "คุณใช้โค้ด {$discount->code} ครบโควตาต่อคนแล้ว ({$perUserMax} ห้อง)",
             ], 422);
         }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'โค้ดใช้งานได้ค่ะนายท่าน! ✨',
+            'message' => 'โค้ดใช้งานได้',
             'discount' => $discount,
             'quota' => [
                 'global_used' => $globalUsed,
@@ -135,7 +135,7 @@ class DiscountController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨',
+            'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้ว',
             'discounts' => $discounts,
         ], 200);
     }
@@ -153,7 +153,7 @@ class DiscountController extends Controller
         if (! $discount) {
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบโค้ดส่วนลด {$code} ค่ะ 🔎",
+                'message' => "ไม่พบโค้ดส่วนลด {$code}",
             ], 404);
         }
 
@@ -162,7 +162,7 @@ class DiscountController extends Controller
         if ($user?->role === 'admin') {
             return response()->json([
                 'status' => 'success',
-                'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨',
+                'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้ว',
                 'discount' => $discount,
             ], 200);
         }
@@ -171,7 +171,7 @@ class DiscountController extends Controller
         if (! $discount->is_active) {
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบโค้ดส่วนลด {$code} ค่ะ 🔎",
+                'message' => "ไม่พบโค้ดส่วนลด {$code}",
             ], 404);
         }
 
@@ -190,7 +190,7 @@ class DiscountController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้วค่ะ ✨',
+            'message' => 'ดึงข้อมูลโค้ดส่วนลดเรียบร้อยแล้ว',
             'discount' => $safeDiscount,
         ], 200);
     }
@@ -209,7 +209,7 @@ class DiscountController extends Controller
                     // 🛡️ (27/08/26): เช็คซ้ำแบบ case-insensitive (mutator บังคับ UPPERCASE ตอนบันทึก)
                     //   DB unique rule จับไม่ได้ถ้า client ส่งต่าง case แล้วกลายเป็น QueryException 500
                     if (Discount::where('code', strtoupper(trim((string) $value)))->exists()) {
-                        $fail('รหัสโค้ดส่วนลดนี้ถูกใช้แล้วค่ะ');
+                        $fail('รหัสโค้ดส่วนลดนี้ถูกใช้แล้ว');
                     }
                 },
             ],
@@ -220,12 +220,12 @@ class DiscountController extends Controller
                 'min:0',
                 function ($attribute, $value, $fail) use ($request) {
                     if ($request->input('type') === 'percent' && ($value < 1 || $value > 100)) {
-                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100 ค่ะ');
+                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100');
                     }
                     // 🎟️ (30/11/26 owner): fixed มูลค่า 0 = โค้ดที่ไม่ลดอะไรเลย → ต้อง ≥ 1 บาท
                     //    (set_room_price ยังรับ 0 ได้ — ราคาห้อง 0 บาท/คืนมีความหมาย)
                     if ($request->input('type') === 'fixed' && $value < 1) {
-                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ');
+                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท');
                     }
                 },
             ],
@@ -244,7 +244,7 @@ class DiscountController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'สร้างโค้ดส่วนลดเรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'สร้างโค้ดส่วนลดเรียบร้อยแล้ว',
             'discount' => $discount->fresh(),
         ], 201);
     }
@@ -271,12 +271,12 @@ class DiscountController extends Controller
                     // 🛡️ (27/08/26): ห้าม rename ถ้ามี redemption ผูกอยู่ — bookings.discount_code เป็น
                     //   string snapshot reprice() จะหาโค้ดไม่เจอ → hold ค้างแต่ส่วนลดหาย (draft พัง)
                     if ($discount->redemptions()->exists()) {
-                        $fail('ไม่สามารถเปลี่ยนรหัสโค้ดได้ เนื่องจากมีการจองที่ถือสิทธิ์โค้ดนี้อยู่ค่ะ (ใช้ PATCH /discounts/{id}/toggle เพื่อปิดใช้งานแทน)');
+                        $fail('ไม่สามารถเปลี่ยนรหัสโค้ดได้ เนื่องจากมีการจองที่ถือสิทธิ์โค้ดนี้อยู่ (ใช้ PATCH /discounts/{id}/toggle เพื่อปิดใช้งานแทน)');
                     }
 
                     // 🛡️ เช็คซ้ำแบบ case-insensitive (DB unique rule จับต่าง case ไม่ได้)
                     if (Discount::where('code', $newCode)->where('id', '!=', $discount->id)->exists()) {
-                        $fail('รหัสโค้ดส่วนลดนี้ถูกใช้แล้วค่ะ');
+                        $fail('รหัสโค้ดส่วนลดนี้ถูกใช้แล้ว');
                     }
                 },
             ],
@@ -288,10 +288,10 @@ class DiscountController extends Controller
                 function ($attribute, $value, $fail) use ($request, $discount) {
                     $effectiveType = $request->input('type', $discount->type);
                     if ($effectiveType === 'percent' && ($value < 1 || $value > 100)) {
-                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100 ค่ะ');
+                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100');
                     }
                     if ($effectiveType === 'fixed' && $value < 1) {
-                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาทค่ะ');
+                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท');
                     }
                 },
             ],
@@ -305,14 +305,14 @@ class DiscountController extends Controller
             'max_uses' => 'nullable|integer|min:1',
             'max_uses_per_user' => 'nullable|integer|min:1',
         ], [
-            'value.required_with' => 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอค่ะ',
+            'value.required_with' => 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอ',
         ]);
 
         $discount->update($validated);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'แก้ไขโค้ดส่วนลดเรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'แก้ไขโค้ดส่วนลดเรียบร้อยแล้ว',
             'discount' => $discount->fresh(),
         ], 200);
     }
@@ -327,7 +327,7 @@ class DiscountController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'เปลี่ยนสถานะโค้ดส่วนลดเรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'เปลี่ยนสถานะโค้ดส่วนลดเรียบร้อยแล้ว',
             'discount' => $discount->fresh(),
         ], 200);
     }

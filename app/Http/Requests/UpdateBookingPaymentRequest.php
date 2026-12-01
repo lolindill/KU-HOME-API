@@ -63,19 +63,19 @@ class UpdateBookingPaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'payment_type.in' => 'ประเภทการชำระเงินต้องเป็น full, deposit หรือ deferred เท่านั้นค่ะ 💳',
-            'deposit_amount.integer' => 'ยอดมัดจำต้องเป็นตัวเลขจำนวนเต็ม (บาท) ค่ะ 💳',
-            'deposit_amount.min' => 'ยอดมัดจำต้องมากกว่า 0 บาทค่ะ 💳',
+            'payment_type.in' => 'ประเภทการชำระเงินต้องเป็น full, deposit หรือ deferred เท่านั้น',
+            'deposit_amount.integer' => 'ยอดมัดจำต้องเป็นตัวเลขจำนวนเต็ม (บาท)',
+            'deposit_amount.min' => 'ยอดมัดจำต้องมากกว่า 0 บาท',
             'discount_code.max' => 'รหัสส่วนลดต้องไม่เกิน 50 ตัวอักษร',
-            'payment_deadline.after' => 'เวลาชำระเงินต้องเป็นเวลาในอนาคตค่ะ ⏱️',
-            'user.uuid' => 'รูปแบบ user ต้องเป็น UUID ค่ะ 🏛️',
-            'user.exists' => 'ไม่พบ user ตามที่ระบุค่ะ 🏛️',
-            'organize.max' => 'รหัสองค์กร (organize) ต้องไม่เกิน 100 ตัวอักษรค่ะ 🏛️',
-            'customer_name.max' => 'ชื่อผู้ติดต่อ/ผู้เข้าพัก (customer_name) ต้องไม่เกิน 255 ตัวอักษรค่ะ 🏛️',
-            'customer_phone.max' => 'เบอร์โทรศัพท์ต้องไม่เกิน 50 ตัวอักษรค่ะ 🏛️',
-            'customer_email.email' => 'รูปแบบอีเมลไม่ถูกต้องค่ะ 🏛️',
-            'customer_email.max' => 'อีเมลต้องไม่เกิน 255 ตัวอักษรค่ะ 🏛️',
-            'detach_identity.boolean' => 'รูปแบบ detach_identity ต้องเป็น true/false ค่ะ 🏛️',
+            'payment_deadline.after' => 'เวลาชำระเงินต้องเป็นเวลาในอนาคต ⏱',
+            'user.uuid' => 'รูปแบบ user ต้องเป็น UUID',
+            'user.exists' => 'ไม่พบ user ตามที่ระบุ',
+            'organize.max' => 'รหัสองค์กร (organize) ต้องไม่เกิน 100 ตัวอักษร',
+            'customer_name.max' => 'ชื่อผู้ติดต่อ/ผู้เข้าพัก (customer_name) ต้องไม่เกิน 255 ตัวอักษร',
+            'customer_phone.max' => 'เบอร์โทรศัพท์ต้องไม่เกิน 50 ตัวอักษร',
+            'customer_email.email' => 'รูปแบบอีเมลไม่ถูกต้อง',
+            'customer_email.max' => 'อีเมลต้องไม่เกิน 255 ตัวอักษร',
+            'detach_identity.boolean' => 'รูปแบบ detach_identity ต้องเป็น true/false',
         ];
     }
 }

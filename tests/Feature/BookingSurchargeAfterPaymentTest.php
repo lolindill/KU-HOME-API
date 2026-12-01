@@ -334,7 +334,7 @@ class BookingSurchargeAfterPaymentTest extends TestCase
 
         $res->assertJsonFragment([
             'status' => 'error',
-            'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨',
+            'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น',
         ]);
         $this->assertEquals(0, $br->fresh()->addon->breakfast_set_100);
         $this->assertEquals(0, $br->fresh()->addon->breakfast_set_200);

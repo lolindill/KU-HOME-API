@@ -66,7 +66,7 @@ curl -s -H "Accept: application/json" -H "Authorization: Bearer <ADMIN_TOKEN>" h
 
 - **🔒 GLOBAL MIDDLEWARE (เด็ดขาด / mandatory):** ทุก `/api/*` request ต้อง "ยอมรับ" JSON — บังคับด้วย `App\Http\Middleware\RequireJsonAccept` (ลงทะเบียนใน `bootstrap/app.php` ผ่าน `$middleware->api(prepend: [...])` ทำงานก่อน `throttle`/`auth:sanctum`).
   - **ถ้าไม่ส่ง Accept** → middleware **ใส่ `application/json` ให้เป็น default** แล้วปล่อยผ่าน (สุภาพ).
-  - **ถ้าส่ง Accept มาแต่ไม่ยอมรับ JSON** (เช่น `text/html`, `application/xml`) → **reject ทันที** ด้วย HTTP `406 Not Acceptable` + body `{"status":"error","message":"Accept: application/json is required for all /api/* requests. 🥺"}`.
+  - **ถ้าส่ง Accept มาแต่ไม่ยอมรับ JSON** (เช่น `text/html`, `application/xml`) → **reject ทันที** ด้วย HTTP `406 Not Acceptable` + body `{"status":"error","message":"Accept: application/json is required for all /api/* requests."}`.
   - ยอมรับ: `application/json`, `*/*`, `application/*`, `+json` suffix (เช่น `application/vnd.api+json`), และ multiple media types ที่มี JSON/wildcard รวมอยู่.
   - **Why:** API-only project ไม่มี Blade ให้ fallback — ป้องกัน browser/crawler/spider, ป้องกัน unauthenticated scan, และ lock-in ให้ทุก response เป็น JSON สม่ำเสมอ.
   - **Do NOT:** ห้ามตรวจแค่ `Content-Type` — ต้องตรวจ `Accept`. ห้ามทำเป็น per-route middleware (ต้องเป็น global-on-API-group). ห้าม bypass ด้วย allowlist โดยไม่ document ใน `cline.md` ก่อน.
@@ -192,7 +192,8 @@ curl -s -H "Accept: application/json" -H "Authorization: Bearer <ADMIN_TOKEN>" h
 
 ## Conventions
 
-- Code comments and some error messages are in **Thai** with emoji markers (✅ 🌟 🏨 🧹 🚧 ❄️) — match the surrounding style.
+- Code comments are in **Thai** with emoji markers (✅ 🌟 🏨 🧹 🚧 ❄️) — match the surrounding style.
+- 🔒 **API messages = ภาษาทางการ ชัดเจน (locked 2026-12-01):** ทุก string ที่ส่งออกไปหา client (`message` ใน response, validation messages ใน Form Request, ข้อความ `Exception` ที่ถูกส่งต่อเป็น response) ต้องเป็นภาษาไทย/อังกฤษแบบกลาง ๆ — **ห้ามใช้ภาษาน้องเมด/persona:** ห้ามเรียก `นายท่าน`, ห้ามแทนตัวว่า `หนู`, ห้ามหางเสียง `ค่ะ`/`คะ`/`นะคะ`, ห้ามคำอุทาน (`เอ๊ะ!`, `แย่แล้ว`), ห้าม emoji/kaomoji ในข้อความ · ถ้าต้องอ้างถึงผู้ใช้ให้ใช้ `คุณ` · persona ของ agent ใช้ได้แค่ใน chat ไม่ใช่ในโค้ด · emoji ใน **comment** และ CLI output ของ console command (✓ ✗ ✅) ยังใช้ได้ตามเดิม · test ที่ assert ข้อความต้องอัปเดตตามข้อความใหม่เสมอ
 - Currency in **integer baht, non-decimal** (2026-09-11, เดิมเป็น integer satang); dates ISO format.
 - Migrations are numbered `YYYY_MM_DD_HHMMSS_*.php`; UUID PKs; atomic sequence tables (`booking_sequences`, `receipt_sequences`) for confirmation/receipt numbers.
 

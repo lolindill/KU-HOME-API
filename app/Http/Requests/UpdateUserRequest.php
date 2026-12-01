@@ -58,7 +58,7 @@ class UpdateUserRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.prohibited' => 'บัญชีที่ล็อกอินผ่าน SSO (KU SSO / Google) เปลี่ยนอีเมลไม่ได้ค่ะ — อีเมลผูกกับผู้ให้บริการต้นทาง 🔒',
+            'email.prohibited' => 'บัญชีที่ล็อกอินผ่าน SSO (KU SSO / Google) เปลี่ยนอีเมลไม่ได้ — อีเมลผูกกับผู้ให้บริการต้นทาง',
         ];
     }
 }

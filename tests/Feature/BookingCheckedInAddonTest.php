@@ -188,7 +188,7 @@ class BookingCheckedInAddonTest extends TestCase
             ->assertJsonPath('paid_amount', 3000)
             ->assertJsonPath('outstanding_amount', 400);
 
-        $this->assertStringContainsString('เพิ่มหรือแก้ไข addon สำหรับห้องพักที่เข้าพักแล้วเรียบร้อยแล้วค่ะนายท่าน', $res->json('message'));
+        $this->assertStringContainsString('เพิ่มหรือแก้ไข addon สำหรับห้องพักที่เข้าพักแล้วเรียบร้อยแล้ว', $res->json('message'));
 
         $fresh = $booking->fresh();
         $this->assertEquals(3400, $fresh->total_amount);
@@ -273,7 +273,7 @@ class BookingCheckedInAddonTest extends TestCase
         $res1->assertStatus(422)
             ->assertJsonFragment([
                 'status' => 'error',
-                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨',
+                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น',
             ]);
 
         // ส่ง check_in ปนกับ addons => 422
@@ -285,7 +285,7 @@ class BookingCheckedInAddonTest extends TestCase
         $res2->assertStatus(422)
             ->assertJsonFragment([
                 'status' => 'error',
-                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨',
+                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น',
             ]);
 
         // ส่ง guests ปนกับ addons => 422
@@ -297,7 +297,7 @@ class BookingCheckedInAddonTest extends TestCase
         $res3->assertStatus(422)
             ->assertJsonFragment([
                 'status' => 'error',
-                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้นค่ะ 🏨',
+                'message' => 'ห้องเข้าพักแล้วรับเฉพาะการเพิ่ม/แก้ addon เท่านั้น',
             ]);
     }
 
@@ -316,7 +316,7 @@ class BookingCheckedInAddonTest extends TestCase
         $res1->assertStatus(422)
             ->assertJsonFragment([
                 'status' => 'error',
-                'message' => 'ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้วค่ะ',
+                'message' => 'ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้ว',
             ]);
 
         // จำลองห้องเป็น no_show
@@ -329,7 +329,7 @@ class BookingCheckedInAddonTest extends TestCase
         $res2->assertStatus(422)
             ->assertJsonFragment([
                 'status' => 'error',
-                'message' => 'ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้วค่ะ',
+                'message' => 'ไม่สามารถแก้ไขห้องได้ เนื่องจากห้องเข้าพักหรือปิดสถานะไปแล้ว',
             ]);
     }
 
@@ -360,7 +360,7 @@ class BookingCheckedInAddonTest extends TestCase
 
         $res->assertStatus(422);
         $this->assertStringContainsString('ไม่สามารถลดยอดรวมต่ำกว่าเงินที่ชำระเข้ามาแล้วได้', $res->json('message'));
-        $this->assertStringContainsString('ระบบไม่มีการคืนเงินค่ะ', $res->json('message'));
+        $this->assertStringContainsString('ระบบไม่มีการคืนเงิน', $res->json('message'));
     }
 
     public function test_deposit_bill_reducing_addon_succeeds_and_outstanding_shrinks(): void
@@ -434,7 +434,7 @@ class BookingCheckedInAddonTest extends TestCase
             ]);
 
         $checkOutRes->assertStatus(400);
-        $this->assertStringContainsString('ยังมีรายการค้างชำระอยู่ 200 บาทค่ะนายท่าน', $checkOutRes->json('message'));
+        $this->assertStringContainsString('ยังมีรายการค้างชำระอยู่ 200 บาท', $checkOutRes->json('message'));
         $this->assertEquals('checked_in', $br->fresh()->status);
         $this->assertEquals('occupied', $room->fresh()->status);
 

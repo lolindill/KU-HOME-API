@@ -114,7 +114,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms.0.check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
     }
@@ -143,7 +143,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms.0.check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
     }
@@ -278,7 +278,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms.0.check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
     }
@@ -313,7 +313,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms.0.check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
     }
@@ -370,7 +370,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors.check_in.0')
         );
     }
@@ -427,7 +427,7 @@ class BookingAdvanceNoticeTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['booking_rooms.0.check_in']);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 2 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
     }
@@ -526,7 +526,7 @@ class BookingAdvanceNoticeTest extends TestCase
 
         $response->assertStatus(422);
         $this->assertEquals(
-            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 3 วันค่ะ',
+            'วันที่เช็คอินต้องจองล่วงหน้าอย่างน้อย 3 วัน',
             $response->json('errors')['booking_rooms.0.check_in'][0]
         );
 

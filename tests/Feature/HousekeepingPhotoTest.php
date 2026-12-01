@@ -132,7 +132,7 @@ class HousekeepingPhotoTest extends TestCase
         $response->assertStatus(403)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ไม่มีสิทธิ์อัปโหลดรูปภาพสำหรับงานนี้ค่ะ',
+                'message' => 'ไม่มีสิทธิ์อัปโหลดรูปภาพสำหรับงานนี้',
             ]);
     }
 
@@ -252,7 +252,7 @@ class HousekeepingPhotoTest extends TestCase
         $response6->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'หมวด before สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task ค่ะ (ปัจจุบันมี 5 ภาพ)',
+                'message' => 'หมวด before สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task (ปัจจุบันมี 5 ภาพ)',
             ]);
 
         // แต่หมวด after ยังอัปโหลดได้ตามปกติ
@@ -288,7 +288,7 @@ class HousekeepingPhotoTest extends TestCase
         $response6->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'หมวด after สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task ค่ะ (ปัจจุบันมี 5 ภาพ)',
+                'message' => 'หมวด after สามารถอัปโหลดได้สูงสุด 5 ภาพต่อ task (ปัจจุบันมี 5 ภาพ)',
             ]);
     }
 

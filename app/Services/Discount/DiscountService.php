@@ -24,7 +24,7 @@ class DiscountService
     public function applyToDraft(Booking $booking, string $code): Booking
     {
         if ($booking->status !== 'draft') {
-            throw new Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝', 422);
+            throw new Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้น', 422);
         }
 
         return DB::transaction(function () use ($booking, $code) {
@@ -37,20 +37,20 @@ class DiscountService
 
             $discount = $query->first();
             if (! $discount) {
-                throw new Exception("ไม่พบโค้ดส่วนลด {$code} ในระบบค่ะ 🔎", 422);
+                throw new Exception("ไม่พบโค้ดส่วนลด {$code} ในระบบ", 422);
             }
 
             if (! $discount->is_active) {
-                throw new Exception("โค้ด {$discount->code} ถูกปิดใช้งานแล้วค่ะ 🙅♀️", 422);
+                throw new Exception("โค้ด {$discount->code} ถูกปิดใช้งานแล้ว", 422);
             }
 
             $now = Carbon::now();
             if ($discount->usable_from && $now->lt($discount->usable_from)) {
-                throw new Exception("โค้ด {$discount->code} ยังไม่ถึงช่วงเวลาใช้งานค่ะ (ใช้ได้ตั้งแต่ {$discount->usable_from->format('Y-m-d H:i')})", 422);
+                throw new Exception("โค้ด {$discount->code} ยังไม่ถึงช่วงเวลาใช้งาน (ใช้ได้ตั้งแต่ {$discount->usable_from->format('Y-m-d H:i')})", 422);
             }
 
             if ($discount->usable_until && $now->gt($discount->usable_until)) {
-                throw new Exception("โค้ด {$discount->code} หมดเขตใช้งานแล้วค่ะ (ใช้ได้ถึง {$discount->usable_until->format('Y-m-d H:i')})", 422);
+                throw new Exception("โค้ด {$discount->code} หมดเขตใช้งานแล้ว (ใช้ได้ถึง {$discount->usable_until->format('Y-m-d H:i')})", 422);
             }
 
             // 2) 🎯 หาห้อง eligible ของ booking นี้
@@ -58,7 +58,7 @@ class DiscountService
             $eligible = $rooms->filter(fn ($br) => $this->isEligible($discount, $br));
 
             if ($eligible->isEmpty()) {
-                throw new Exception("ไม่มีห้องในการจองนี้ที่ใช้โค้ด {$discount->code} ได้ค่ะ 🏨", 422);
+                throw new Exception("ไม่มีห้องในการจองนี้ที่ใช้โค้ด {$discount->code} ได้", 422);
             }
 
             $k = $eligible->count();
@@ -77,16 +77,16 @@ class DiscountService
 
             if ($discount->max_uses !== null) {
                 if ($globalUsed >= $discount->max_uses) {
-                    throw new Exception("โค้ด {$discount->code} ถูกใช้ครบโควตาแล้วค่ะ", 422);
+                    throw new Exception("โค้ด {$discount->code} ถูกใช้ครบโควตาแล้ว", 422);
                 }
                 if ($globalUsed + $k > $discount->max_uses) {
                     $remaining = $discount->max_uses - $globalUsed;
-                    throw new Exception("โค้ด {$discount->code} เหลืออีก {$remaining} slot เท่านั้น (ต้องการ {$k} slot) ค่ะ", 422);
+                    throw new Exception("โค้ด {$discount->code} เหลืออีก {$remaining} slot เท่านั้น (ต้องการ {$k} slot)", 422);
                 }
             }
 
             if ($booking->user_id !== null && $discount->max_uses_per_user !== null && $userUsed + $k > $discount->max_uses_per_user) {
-                throw new Exception("นายท่านใช้โค้ด {$discount->code} ครบโควตาต่อคนแล้วค่ะ ({$discount->max_uses_per_user} ห้อง)", 422);
+                throw new Exception("คุณใช้โค้ด {$discount->code} ครบโควตาต่อคนแล้ว ({$discount->max_uses_per_user} ห้อง)", 422);
             }
 
             // 5) 📝 จับ slot ใหม่ K แถว (user_id = เจ้าของ booking ไม่ใช่คนกดปุ่ม)
@@ -102,7 +102,7 @@ class DiscountService
             // 6) ✅ Belt-and-suspenders: re-count หลัง insert ใน tx เดียวกัน — เกิน max = throw = rollback
             if ($discount->max_uses !== null &&
                 DiscountRedemption::where('discount_id', $discount->id)->count() > $discount->max_uses) {
-                throw new Exception('โควตาโค้ดส่วนลดเกินกำหนด — ยกเลิกการใช้โค้ดค่ะ', 422);
+                throw new Exception('โควตาโค้ดส่วนลดเกินกำหนด — ยกเลิกการใช้โค้ด', 422);
             }
 
             // 7) 💾 snapshot ชื่อโค้ด + reprice ทั้ง booking
@@ -317,7 +317,7 @@ class DiscountService
     public function removeFromDraft(Booking $booking): Booking
     {
         if ($booking->status !== 'draft') {
-            throw new Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้นค่ะ 📝', 422);
+            throw new Exception('ใส่หรือลบโค้ดได้เฉพาะการจองสถานะ draft เท่านั้น', 422);
         }
 
         return DB::transaction(function () use ($booking) {

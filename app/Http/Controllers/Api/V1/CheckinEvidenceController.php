@@ -23,7 +23,7 @@ class CheckinEvidenceController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่มีสิทธิ์อัปโหลดหลักฐานการเข้าพักค่ะนายท่าน (admin หรือ staff เท่านั้น)',
+                'message' => 'ไม่มีสิทธิ์อัปโหลดหลักฐานการเข้าพัก (admin หรือ staff เท่านั้น)',
             ], 403);
         }
 
@@ -37,7 +37,7 @@ class CheckinEvidenceController extends Controller
             if (! in_array($bookingRoom->status, ['confirmed', 'checked_in', 'checked_out'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "ไม่สามารถอัปโหลดหลักฐานได้ค่ะนายท่าน เนื่องจากห้องมีสถานะ '{$bookingRoom->status}' (อนุญาตเฉพาะ confirmed, checked_in, checked_out เท่านั้น)",
+                    'message' => "ไม่สามารถอัปโหลดหลักฐานได้ เนื่องจากห้องมีสถานะ '{$bookingRoom->status}' (อนุญาตเฉพาะ confirmed, checked_in, checked_out เท่านั้น)",
                 ], 422);
             }
 
@@ -69,7 +69,7 @@ class CheckinEvidenceController extends Controller
 
                 return response()->json([
                     'status' => 'success',
-                    'message' => 'อัปโหลดหลักฐานการเข้าพักเรียบร้อยแล้วค่ะนายท่าน ✨',
+                    'message' => 'อัปโหลดหลักฐานการเข้าพักเรียบร้อยแล้ว',
                     'data' => [
                         'id' => $image->id,
                         'booking_room_id' => $bookingRoom->id,
@@ -94,14 +94,14 @@ class CheckinEvidenceController extends Controller
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Upload check-in evidence failed: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดหลักฐาน กรุณาลองใหม่อีกครั้งนะคะ 🥺',
+                'message' => 'เกิดข้อผิดพลาดในการอัปโหลดหลักฐาน กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -116,7 +116,7 @@ class CheckinEvidenceController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่มีสิทธิ์เข้าถึงหลักฐานการเข้าพักค่ะนายท่าน (admin หรือ staff เท่านั้น)',
+                'message' => 'ไม่มีสิทธิ์เข้าถึงหลักฐานการเข้าพัก (admin หรือ staff เท่านั้น)',
             ], 403);
         }
 
@@ -148,14 +148,14 @@ class CheckinEvidenceController extends Controller
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบค่ะนายท่าน',
+                'message' => 'ไม่พบข้อมูลห้องพักที่ระบุในระบบ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Get check-in evidences failed: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการดึงข้อมูลหลักฐานค่ะ 🥺',
+                'message' => 'เกิดข้อผิดพลาดในการดึงข้อมูลหลักฐาน',
             ], 500);
         }
     }

@@ -42,7 +42,7 @@ class RoomMoveController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะย้ายห้องได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะย้ายห้องได้',
             ], 403);
         }
 
@@ -52,7 +52,7 @@ class RoomMoveController extends Controller
             'price_per_night' => 'nullable|integer|min:0',
             'apply_new_rate' => 'nullable|boolean',
         ], [
-            'apply_new_rate.boolean' => 'สถานะการคิดเรทห้องใหม่ (apply_new_rate) ต้องเป็น true หรือ false ค่ะ 💳',
+            'apply_new_rate.boolean' => 'สถานะการคิดเรทห้องใหม่ (apply_new_rate) ต้องเป็น true หรือ false',
         ]);
 
         try {
@@ -66,7 +66,7 @@ class RoomMoveController extends Controller
             // 🛡️ Guard: BR ต้อง checked_in หรือ confirmed หรือ draft (ที่มีเลขห้องผูกไว้แล้ว — tier-endpoints-v2 มติ v2 ข้อ 7)
             if (! in_array($bookingRoom->status, ['draft', 'confirmed', 'checked_in'], true)) {
                 throw new \Exception(
-                    "ย้ายห้องได้เฉพาะห้องที่มีเลขห้องแล้ว (สถานะ draft หรือ confirmed ก่อนเช็คอิน หรือ checked_in ที่เข้าพักแล้ว) เท่านั้นค่ะนายท่าน ห้องนี้สถานะ '{$bookingRoom->status}' 🚪",
+                    "ย้ายห้องได้เฉพาะห้องที่มีเลขห้องแล้ว (สถานะ draft หรือ confirmed ก่อนเช็คอิน หรือ checked_in ที่เข้าพักแล้ว) เท่านั้น ห้องนี้สถานะ '{$bookingRoom->status}'",
                     422
                 );
             }
@@ -78,17 +78,17 @@ class RoomMoveController extends Controller
             if (! in_array($booking->status, $allowedBookingStatuses)) {
                 throw new \Exception(
                     'ย้ายห้องได้เฉพาะรายการจองสถานะ \''.implode('\' หรือ \'', $allowedBookingStatuses).
-                    "' เท่านั้นค่ะนายท่าน สถานะปัจจุบันคือ '{$booking->status}'",
+                    "' เท่านั้น สถานะปัจจุบันคือ '{$booking->status}'",
                     422
                 );
             }
 
             if (! $bookingRoom->room_id) {
-                throw new \Exception('ห้องนี้ยังไม่มีเลขห้องจริงที่จัดไว้ จึงไม่มีห้องให้ย้ายออกค่ะนายท่าน', 422);
+                throw new \Exception('ห้องนี้ยังไม่มีเลขห้องจริงที่จัดไว้ จึงไม่มีห้องให้ย้ายออก', 422);
             }
 
             if ((string) $validated['room_id'] === (string) $bookingRoom->room_id) {
-                throw new \Exception('แขกอยู่ห้องนี้อยู่แล้วค่ะนายท่าน กรุณาระบุห้องใหม่ที่ต่างจากเดิมนะคะ', 422);
+                throw new \Exception('แขกอยู่ห้องนี้อยู่แล้ว กรุณาระบุห้องใหม่ที่ต่างจากเดิม', 422);
             }
 
             // 🌟 lock ทั้งบิล + ห้องเก่า + ห้องใหม่ แล้ว re-check กัน race กับ check-in/check-out พร้อมกัน
@@ -96,7 +96,7 @@ class RoomMoveController extends Controller
             if (! in_array($locked->status, $allowedBookingStatuses)) {
                 throw new \Exception(
                     'ย้ายห้องได้เฉพาะรายการจองสถานะ \''.implode('\' หรือ \'', $allowedBookingStatuses).
-                    "' เท่านั้นค่ะนายท่าน สถานะปัจจุบันคือ '{$locked->status}'",
+                    "' เท่านั้น สถานะปัจจุบันคือ '{$locked->status}'",
                     422
                 );
             }
@@ -112,7 +112,7 @@ class RoomMoveController extends Controller
             //    ข้างล่างแทน · ความพร้อมห้องจริงถูกตรวจอีกครั้งตอนเช็คอิน (transitionStatusTo occupied)
             if ($isInStay && ! in_array($newRoom->status, ['available', 'prep_checkin', 'dirty'])) {
                 throw new \Exception(
-                    "ห้องหมายเลข {$newRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$newRoom->status}) กรุณาเลือกห้องอื่นค่ะนายท่าน",
+                    "ห้องหมายเลข {$newRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$newRoom->status}) กรุณาเลือกห้องอื่น",
                     422
                 );
             }
@@ -125,7 +125,7 @@ class RoomMoveController extends Controller
                 throw new \Exception(
                     "ห้อง {$newRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
                     "({$bookingRoom->check_in->toDateString()} – {$bookingRoom->check_out->toDateString()}) ".
-                    'ไม่สามารถย้ายเข้าได้ค่ะนายท่าน',
+                    'ไม่สามารถย้ายเข้าได้',
                     422
                 );
             }
@@ -142,7 +142,7 @@ class RoomMoveController extends Controller
                 throw new \Exception(
                     "ห้องหมายเลข {$newRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
                     "({$bookingRoom->check_in->toDateString()} – {$bookingRoom->check_out->toDateString()}) ".
-                    'ไม่สามารถย้ายเข้าได้ค่ะนายท่าน กรุณาเลือกห้องอื่นนะคะ',
+                    'ไม่สามารถย้ายเข้าได้ กรุณาเลือกห้องอื่น',
                     422
                 );
             }
@@ -157,7 +157,7 @@ class RoomMoveController extends Controller
             $guests = $bookingRoom->guests;
             if (! empty($guests) && is_array($guests) && $newRoomType && count($guests) > $newRoomType->max_guests) {
                 throw new \Exception(
-                    'ผู้เข้าพัก '.count($guests).' คนเกินจำนวนสูงสุด '.$newRoomType->max_guests.' คนของห้องประเภทนี้ค่ะ 🥺',
+                    'ผู้เข้าพัก '.count($guests).' คนเกินจำนวนสูงสุด '.$newRoomType->max_guests.' คนของห้องประเภทนี้',
                     422
                 );
             }
@@ -278,17 +278,17 @@ class RoomMoveController extends Controller
             $typeChangeMessage = '';
             if ($typeChanged) {
                 if ($newTotal > $previousTotal) {
-                    $typeChangeMessage = ' อัปเกรดประเภทห้องเป็น '.$newRoomType->name_en.' — ส่วนต่างเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้ค่ะ 💳';
+                    $typeChangeMessage = ' อัปเกรดประเภทห้องเป็น '.$newRoomType->name_en.' — ส่วนต่างเข้ายอดค้างชำระ เก็บต่อผ่าน front-desk ได้';
                 } elseif ($newTotal < $previousTotal) {
-                    $typeChangeMessage = ' ปรับลดประเภทห้องเป็น '.$newRoomType->name_en.' — ยอดรวมปรับลดตามส่วนต่างค่ะ 💳';
+                    $typeChangeMessage = ' ปรับลดประเภทห้องเป็น '.$newRoomType->name_en.' — ยอดรวมปรับลดตามส่วนต่าง';
                 } else {
-                    $typeChangeMessage = ' เปลี่ยนประเภทห้องเป็น '.$newRoomType->name_en.' เรียบร้อยแล้วค่ะ (คงราคาเดิม) 💳';
+                    $typeChangeMessage = ' เปลี่ยนประเภทห้องเป็น '.$newRoomType->name_en.' เรียบร้อยแล้ว (คงราคาเดิม)';
                 }
             }
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ย้ายห้องเรียบร้อยแล้วค่ะนายท่าน 🚪✨ ('.$oldRoom->room_number.' → '.$newRoom->room_number.')'.$typeChangeMessage,
+                'message' => 'ย้ายห้องเรียบร้อยแล้ว ('.$oldRoom->room_number.' → '.$newRoom->room_number.')'.$typeChangeMessage,
                 'booking_id' => $booking->id,
                 'booking_room_id' => $bookingRoom->id,
                 'old_room_number' => $oldRoom->room_number,
@@ -311,7 +311,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบค่ะนายท่าน",
+                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบ",
             ], 404);
 
         } catch (\Exception $e) {
@@ -332,7 +332,7 @@ class RoomMoveController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะดำเนินการได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะดำเนินการได้',
             ], 403);
         }
 
@@ -344,7 +344,7 @@ class RoomMoveController extends Controller
         if ($request->has('room_type_id') || $request->has('price_per_night')) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'การแบ่งช่วงพักเป็นแบบประเภทห้องเดิม (same-tier) เท่านั้น ไม่รองรับ room_type_id หรือ price_per_night แล้วค่ะนายท่าน — หากต้องการเปลี่ยนประเภทห้อง กรุณาใช้ PUT โหมด 2 หรือ change-room แทนนะคะ 🚪',
+                'message' => 'การแบ่งช่วงพักเป็นแบบประเภทห้องเดิม (same-tier) เท่านั้น ไม่รองรับ room_type_id หรือ price_per_night แล้ว — หากต้องการเปลี่ยนประเภทห้อง กรุณาใช้ PUT โหมด 2 หรือ change-room แทน',
             ], 422);
         }
 
@@ -363,7 +363,7 @@ class RoomMoveController extends Controller
             // Container gate: container ต้อง confirmed|draft (มติ #1 รอบสอง)
             if (! in_array($locked->status, ['confirmed', 'draft'], true)) {
                 throw new \Exception(
-                    "ไม่สามารถแบ่งห้องพักได้ค่ะนายท่าน รายการจองต้องอยู่ในสถานะ confirmed หรือ draft เท่านั้น (สถานะปัจจุบันคือ '{$locked->status}')",
+                    "ไม่สามารถแบ่งห้องพักได้ รายการจองต้องอยู่ในสถานะ confirmed หรือ draft เท่านั้น (สถานะปัจจุบันคือ '{$locked->status}')",
                     422
                 );
             }
@@ -372,14 +372,14 @@ class RoomMoveController extends Controller
             if ($locked->status === 'confirmed') {
                 if (! in_array($bookingRoom->status, ['checked_in', 'confirmed'], true)) {
                     throw new \Exception(
-                        "ไม่สามารถแบ่งห้องพักได้ค่ะนายท่าน ภายใต้รายการจองที่ยืนยันแล้ว ห้องพักต้องมีสถานะ checked_in หรือ confirmed เท่านั้น (สถานะปัจจุบันคือ '{$bookingRoom->status}')",
+                        "ไม่สามารถแบ่งห้องพักได้ ภายใต้รายการจองที่ยืนยันแล้ว ห้องพักต้องมีสถานะ checked_in หรือ confirmed เท่านั้น (สถานะปัจจุบันคือ '{$bookingRoom->status}')",
                         422
                     );
                 }
             } else { // draft
                 if ($bookingRoom->status !== 'draft') {
                     throw new \Exception(
-                        "ไม่สามารถแบ่งห้องพักได้ค่ะนายท่าน ภายใต้รายการจองร่าง ห้องพักต้องมีสถานะ draft เท่านั้น (สถานะปัจจุบันคือ '{$bookingRoom->status}')",
+                        "ไม่สามารถแบ่งห้องพักได้ ภายใต้รายการจองร่าง ห้องพักต้องมีสถานะ draft เท่านั้น (สถานะปัจจุบันคือ '{$bookingRoom->status}')",
                         422
                     );
                 }
@@ -390,7 +390,7 @@ class RoomMoveController extends Controller
                 || DiscountRedemption::whereIn('booking_room_id', $locked->bookingRooms()->pluck('id'))->exists();
             if ($hasDiscount) {
                 throw new \Exception(
-                    'รายการจองนี้มีส่วนลด ระบบยังไม่รองรับการแบ่งห้องพักสำหรับรายการจองที่มีส่วนลดในเวอร์ชันนี้ค่ะ 🎟️',
+                    'รายการจองนี้มีส่วนลด ระบบยังไม่รองรับการแบ่งห้องพักสำหรับรายการจองที่มีส่วนลดในเวอร์ชันนี้',
                     422
                 );
             }
@@ -402,7 +402,7 @@ class RoomMoveController extends Controller
             $splitDate = Carbon::parse($validated['split_date'])->startOfDay();
 
             if ($splitDate->lt($today)) {
-                throw new \Exception('วันที่ต้องการแบ่งห้องพัก (split_date) ต้องไม่เป็นวันที่ในอดีตค่ะ 🗓️', 422);
+                throw new \Exception('วันที่ต้องการแบ่งห้องพัก (split_date) ต้องไม่เป็นวันที่ในอดีต', 422);
             }
 
             $checkIn = Carbon::parse($bookingRoom->check_in)->startOfDay();
@@ -410,7 +410,7 @@ class RoomMoveController extends Controller
 
             if ($splitDate->lte($checkIn) || $splitDate->gte($checkOut)) {
                 throw new \Exception(
-                    "วันที่ต้องการแบ่งห้องพัก ({$splitDate->toDateString()}) ต้องอยู่ระหว่างช่วงเข้าพัก ({$checkIn->toDateString()} ถึง {$checkOut->toDateString()}) และต้องมีระยะเวลาพักอย่างน้อยช่วงละ 1 คืนค่ะ 🗓️",
+                    "วันที่ต้องการแบ่งห้องพัก ({$splitDate->toDateString()}) ต้องอยู่ระหว่างช่วงเข้าพัก ({$checkIn->toDateString()} ถึง {$checkOut->toDateString()}) และต้องมีระยะเวลาพักอย่างน้อยช่วงละ 1 คืน",
                     422
                 );
             }
@@ -482,7 +482,7 @@ class RoomMoveController extends Controller
                     } else {
                         if ($roomType->max_extra_beds !== null && $qty > $roomType->max_extra_beds) {
                             throw new \Exception(
-                                "จำนวนเตียงเสริมคืน {$dateKey} ({$qty} เตียง) เกินขีดสุดของประเภทห้อง {$roomType->name_en} (สูงสุด {$roomType->max_extra_beds} ต่อคืน) ค่ะ 🛏️",
+                                "จำนวนเตียงเสริมคืน {$dateKey} ({$qty} เตียง) เกินขีดสุดของประเภทห้อง {$roomType->name_en} (สูงสุด {$roomType->max_extra_beds} ต่อคืน)",
                                 422
                             );
                         }
@@ -520,7 +520,7 @@ class RoomMoveController extends Controller
                     // Pin check 1: ตรวจว่า ≠ ห้อง BR-1 (422 ถ้าซ้ำ — ตรวจก่อนเช็คอื่น)
                     if ((string) $assignedRoom->id === (string) $bookingRoom->room_id) {
                         throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} เป็นห้องเดิมของช่วงแรก กรุณาเลือกห้องอื่นที่ต่างจากเดิมค่ะนายท่าน 🚪",
+                            "ห้องหมายเลข {$assignedRoom->room_number} เป็นห้องเดิมของช่วงแรก กรุณาเลือกห้องอื่นที่ต่างจากเดิม",
                             422
                         );
                     }
@@ -529,7 +529,7 @@ class RoomMoveController extends Controller
                     if ((string) $assignedRoom->room_type_id !== (string) $roomType->id) {
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} (ประเภท: {$assignedRoom->roomType->name_en}) ".
-                            "ไม่ตรงกับประเภทห้องเดิม ({$roomType->name_en}) ค่ะนายท่าน กรุณาตรวจสอบอีกครั้งนะคะ 🏨",
+                            "ไม่ตรงกับประเภทห้องเดิม ({$roomType->name_en}) กรุณาตรวจสอบอีกครั้ง",
                             422
                         );
                     }
@@ -537,7 +537,7 @@ class RoomMoveController extends Controller
                     // ตรวจความพร้อมของห้อง
                     if (! in_array($assignedRoom->status, ['available', 'prep_checkin', 'dirty'], true)) {
                         throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่นค่ะนายท่าน 🚪",
+                            "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่น",
                             422
                         );
                     }
@@ -548,7 +548,7 @@ class RoomMoveController extends Controller
                         throw new \Exception(
                             "ห้อง {$assignedRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
                             "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ค่ะนายท่าน 🛠️',
+                            'ไม่สามารถจัดเข้าพักได้',
                             422
                         );
                     }
@@ -563,7 +563,7 @@ class RoomMoveController extends Controller
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
                             "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ค่ะนายท่าน กรุณาเลือกห้องอื่นนะคะ 🚪',
+                            'ไม่สามารถจัดเข้าพักได้ กรุณาเลือกห้องอื่น',
                             422
                         );
                     }
@@ -574,7 +574,7 @@ class RoomMoveController extends Controller
                     $allocatorResult = app(RoomAllocator::class)->allocate(new Collection([$br2]), false, [$bookingRoom->room_id]);
                     if (! $allocatorResult->ok || empty($allocatorResult->assignments[$br2->id])) {
                         throw new \Exception(
-                            "ไม่สามารถจัดหาห้องว่างสำหรับประเภทห้อง {$roomType->name_en} ในช่วงเวลาดังกล่าวได้ค่ะนายท่าน 😭",
+                            "ไม่สามารถจัดหาห้องว่างสำหรับประเภทห้อง {$roomType->name_en} ในช่วงเวลาดังกล่าวได้",
                             422
                         );
                     }
@@ -588,14 +588,14 @@ class RoomMoveController extends Controller
                     if ((string) $assignedRoom->room_type_id !== (string) $roomType->id) {
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} (ประเภท: {$assignedRoom->roomType->name_en}) ".
-                            "ไม่ตรงกับประเภทห้องเดิม ({$roomType->name_en}) ค่ะนายท่าน กรุณาตรวจสอบอีกครั้งนะคะ 🏨",
+                            "ไม่ตรงกับประเภทห้องเดิม ({$roomType->name_en}) กรุณาตรวจสอบอีกครั้ง",
                             422
                         );
                     }
 
                     if (! in_array($assignedRoom->status, ['available', 'prep_checkin', 'dirty'], true)) {
                         throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่นค่ะนายท่าน 🚪",
+                            "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่น",
                             422
                         );
                     }
@@ -606,7 +606,7 @@ class RoomMoveController extends Controller
                         throw new \Exception(
                             "ห้อง {$assignedRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
                             "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ค่ะนายท่าน 🛠️',
+                            'ไม่สามารถจัดเข้าพักได้',
                             422
                         );
                     }
@@ -621,7 +621,7 @@ class RoomMoveController extends Controller
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
                             "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ค่ะนายท่าน กรุณาเลือกห้องอื่นนะคะ 🚪',
+                            'ไม่สามารถจัดเข้าพักได้ กรุณาเลือกห้องอื่น',
                             422
                         );
                     }
@@ -652,7 +652,7 @@ class RoomMoveController extends Controller
             // 🌟 10. Guard invariant (มติ v2 ข้อ 5): total หลัง split == total ก่อนเป๊ะ (surcharge 0)
             if ($newTotal !== $previousTotal) {
                 throw new \Exception(
-                    "Invariant violation: total_amount หลังแบ่งช่วงพักต้องเท่ากับยอดเดิมเป๊ะ ({$previousTotal} !== {$newTotal}) 💥",
+                    "Invariant violation: total_amount หลังแบ่งช่วงพักต้องเท่ากับยอดเดิมเป๊ะ ({$previousTotal} !== {$newTotal})",
                     500
                 );
             }
@@ -687,7 +687,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'แบ่งช่วงพักเรียบร้อยแล้วค่ะนายท่าน ✨ ยอดรวมคงเดิมไม่มีส่วนต่างราคาค่ะ 🏨',
+                'message' => 'แบ่งช่วงพักเรียบร้อยแล้ว ยอดรวมคงเดิมไม่มีส่วนต่างราคา',
                 'split_summary' => [
                     'br1_id' => $bookingRoom->id,
                     'br2_id' => $br2->id,
@@ -718,7 +718,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลการจองหรือห้องพักที่ระบุค่ะนายท่าน 🥺',
+                'message' => 'ไม่พบข้อมูลการจองหรือห้องพักที่ระบุ',
             ], 404);
         } catch (\Throwable $e) {
             // 🌟 \Throwable ไม่ใช่ \Exception — TypeError/Error กลาง transaction ต้อง rollback เสมอ
@@ -740,7 +740,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการแบ่งช่วงพัก กรุณาลองใหม่อีกครั้งค่ะนายท่าน 🥺',
+                'message' => 'เกิดข้อผิดพลาดในการแบ่งช่วงพัก กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -769,7 +769,7 @@ class RoomMoveController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะย้ายวันเข้าพักได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะย้ายวันเข้าพักได้',
             ], 403);
         }
 
@@ -777,7 +777,7 @@ class RoomMoveController extends Controller
         if ($request->has('room_id') || $request->has('room_type_id') || $request->has('price_per_night')) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ย้ายวันเข้าพักไม่รองรับ room_id, room_type_id หรือ price_per_night ค่ะนายท่าน — เปลี่ยนห้องใช้ change-room · เปลี่ยนประเภทห้อง/ราคาใช้ PUT โหมด 2 แทนนะคะ 📅',
+                'message' => 'ย้ายวันเข้าพักไม่รองรับ room_id, room_type_id หรือ price_per_night — เปลี่ยนห้องใช้ change-room · เปลี่ยนประเภทห้อง/ราคาใช้ PUT โหมด 2 แทน',
             ], 422);
         }
 
@@ -798,7 +798,7 @@ class RoomMoveController extends Controller
             //    checked_in ยังไม่รองรับ (กลางพัก — out of scope มติ owner)
             if ($bookingRoom->status !== 'confirmed') {
                 throw new \Exception(
-                    "ย้ายชุดวันเข้าพักได้เฉพาะห้องสถานะ confirmed เท่านั้นค่ะนายท่าน (สถานะปัจจุบันคือ '{$bookingRoom->status}' — draft แก้วันที่ผ่าน PUT /bookings/{id}/rooms/{brId} ได้อยู่ · checked_in เข้าพักแล้วยังไม่รองรับ) 📅",
+                    "ย้ายชุดวันเข้าพักได้เฉพาะห้องสถานะ confirmed เท่านั้น (สถานะปัจจุบันคือ '{$bookingRoom->status}' — draft แก้วันที่ผ่าน PUT /bookings/{id}/rooms/{brId} ได้อยู่ · checked_in เข้าพักแล้วยังไม่รองรับ)",
                     422
                 );
             }
@@ -806,7 +806,7 @@ class RoomMoveController extends Controller
             // 🛡️ Container gate — บิลต้อง paid|confirmed (pattern changeRoom :74)
             if (! in_array($booking->status, ['paid', 'confirmed'], true)) {
                 throw new \Exception(
-                    "ย้ายวันเข้าพักได้เฉพาะรายการจองสถานะ 'paid' หรือ 'confirmed' เท่านั้นค่ะนายท่าน สถานะปัจจุบันคือ '{$booking->status}'",
+                    "ย้ายวันเข้าพักได้เฉพาะรายการจองสถานะ 'paid' หรือ 'confirmed' เท่านั้น สถานะปัจจุบันคือ '{$booking->status}'",
                     422
                 );
             }
@@ -820,13 +820,13 @@ class RoomMoveController extends Controller
 
             if ($newOut->lte($newIn)) {
                 throw new \Exception(
-                    'วันที่เช็คเอาท์ใหม่ต้องอยู่หลังวันที่เช็คอินใหม่ค่ะนายท่าน 🗓️',
+                    'วันที่เช็คเอาท์ใหม่ต้องอยู่หลังวันที่เช็คอินใหม่',
                     422
                 );
             }
 
             if ($newIn->lt($today)) {
-                throw new \Exception('วันที่เช็คอินใหม่ต้องไม่เป็นวันที่ในอดีตค่ะ 🗓️', 422);
+                throw new \Exception('วันที่เช็คอินใหม่ต้องไม่เป็นวันที่ในอดีต', 422);
             }
 
             // ⏱️ Shift-only (มติ owner): จำนวนคืนต้องเท่าเดิมเป๊ะ
@@ -834,14 +834,14 @@ class RoomMoveController extends Controller
             $newNights = (int) $newIn->diffInDays($newOut);
             if ($newNights !== $oldNights) {
                 throw new \Exception(
-                    "ย้ายชุดวันเข้าพักต้องคงจำนวนคืนเดิมไว้ค่ะนายท่าน (เดิม {$oldNights} คืน · ชุดใหม่ {$newNights} คืน) — หากต้องการเปลี่ยนจำนวนคืน กรุณาใช้ PUT /bookings/{id}/rooms/{brId} แทนนะคะ 📅",
+                    "ย้ายชุดวันเข้าพักต้องคงจำนวนคืนเดิมไว้ (เดิม {$oldNights} คืน · ชุดใหม่ {$newNights} คืน) — หากต้องการเปลี่ยนจำนวนคืน กรุณาใช้ PUT /bookings/{id}/rooms/{brId} แทน",
                     422
                 );
             }
 
             if ($newIn->toDateString() === $oldIn->toDateString()
                 && $newOut->toDateString() === $oldOut->toDateString()) {
-                throw new \Exception('ชุดวันที่ส่งมาเหมือนวันเดิมทุกอย่าง ไม่มีอะไรให้ย้ายค่ะนายท่าน 📅', 422);
+                throw new \Exception('ชุดวันที่ส่งมาเหมือนวันเดิมทุกอย่าง ไม่มีอะไรให้ย้าย', 422);
             }
 
             // 🌙 เพดานคืนตามเขตเดิม (คงเขตแม้คืนไม่เปลี่ยน — คู่ guardMonthlyNights)
@@ -849,13 +849,13 @@ class RoomMoveController extends Controller
             $max = BookingRule::monthlyMaxNights();
             if ($newNights >= $cap) {
                 throw new \Exception(
-                    "การจองตั้งแต่ {$cap} คืนขึ้นไป (จองรายเดือน/จองเหมา — ห้องนี้ {$newNights} คืน) เป็นเขตบริการของผู้ดูแลระบบ กรุณาติดต่อผู้ดูแลค่ะ 🌙",
+                    "การจองตั้งแต่ {$cap} คืนขึ้นไป (จองรายเดือน/จองเหมา — ห้องนี้ {$newNights} คืน) เป็นเขตบริการของผู้ดูแลระบบ กรุณาติดต่อผู้ดูแล",
                     422
                 );
             }
             if ($newNights > $max) {
                 throw new \Exception(
-                    "การจองรายเดือน/จองเหมา สามารถจองได้สูงสุด {$max} คืน (ห้องนี้ {$newNights} คืน) หากต้องการพักนานกว่านี้ กรุณาแบ่งการจองหรือติดต่อผู้ดูแลค่ะ 🗓️",
+                    "การจองรายเดือน/จองเหมา สามารถจองได้สูงสุด {$max} คืน (ห้องนี้ {$newNights} คืน) หากต้องการพักนานกว่านี้ กรุณาแบ่งการจองหรือติดต่อผู้ดูแล",
                     422
                 );
             }
@@ -864,7 +864,7 @@ class RoomMoveController extends Controller
             $locked = Booking::where('id', $booking->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->status, ['paid', 'confirmed'], true)) {
                 throw new \Exception(
-                    "ย้ายวันเข้าพักได้เฉพาะรายการจองสถานะ 'paid' หรือ 'confirmed' เท่านั้นค่ะนายท่าน สถานะปัจจุบันคือ '{$locked->status}'",
+                    "ย้ายวันเข้าพักได้เฉพาะรายการจองสถานะ 'paid' หรือ 'confirmed' เท่านั้น สถานะปัจจุบันคือ '{$locked->status}'",
                     422
                 );
             }
@@ -881,7 +881,7 @@ class RoomMoveController extends Controller
                     ->exists()) {
                     throw new \Exception(
                         "ห้อง {$room->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงวันใหม่ ".
-                        "({$newIn->toDateString()} – {$newOut->toDateString()}) ไม่สามารถย้ายวันเข้าได้ค่ะนายท่าน",
+                        "({$newIn->toDateString()} – {$newOut->toDateString()}) ไม่สามารถย้ายวันเข้าได้",
                         422
                     );
                 }
@@ -896,8 +896,8 @@ class RoomMoveController extends Controller
                 if ($overlap) {
                     throw new \Exception(
                         "ห้องหมายเลข {$room->room_number} มีการจองอื่นทับช่วงวันใหม่ ".
-                        "({$newIn->toDateString()} – {$newOut->toDateString()}) ไม่สามารถย้ายวันเข้าได้ค่ะนายท่าน ".
-                        'หากต้องการชุดวันนี้ กรุณาใช้ change-room ย้ายไปห้องอื่นนะคะ',
+                        "({$newIn->toDateString()} – {$newOut->toDateString()}) ไม่สามารถย้ายวันเข้าได้ ".
+                        'หากต้องการชุดวันนี้ กรุณาใช้ change-room ย้ายไปห้องอื่น',
                         422
                     );
                 }
@@ -961,7 +961,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ย้ายชุดวันเข้าพักเรียบร้อยแล้วค่ะนายท่าน 📅✨ '.
+                'message' => 'ย้ายชุดวันเข้าพักเรียบร้อยแล้ว '.
                     "({$oldIn->toDateString()}–{$oldOut->toDateString()} → {$newIn->toDateString()}–{$newOut->toDateString()})".
                     ($roomNumber ? " คงห้อง {$roomNumber} เดิม" : ''),
                 'booking_id' => $booking->id,
@@ -984,7 +984,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลการจองหรือห้องพักที่ระบุค่ะนายท่าน 🥺',
+                'message' => 'ไม่พบข้อมูลการจองหรือห้องพักที่ระบุ',
             ], 404);
 
         } catch (\Exception $e) {
@@ -1001,7 +1001,7 @@ class RoomMoveController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "เกิดข้อผิดพลาดในการดำเนินการ {$action} กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭",
+                'message' => "เกิดข้อผิดพลาดในการดำเนินการ {$action} กรุณาลองใหม่อีกครั้ง",
             ], 500);
         }
 

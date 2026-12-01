@@ -24,7 +24,7 @@ class RequireJsonAccept
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -41,7 +41,7 @@ class RequireJsonAccept
         if (! $this->acceptsJson($accept)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Accept: application/json is required for all /api/* requests. 🥺',
+                'message' => 'Accept: application/json is required for all /api/* requests.',
             ], 406);
         }
 

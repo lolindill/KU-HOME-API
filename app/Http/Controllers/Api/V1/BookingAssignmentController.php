@@ -34,7 +34,7 @@ class BookingAssignmentController extends Controller
             if (! $user) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'นายท่านยังไม่ได้ล็อกอินนะคะ! กรุณาแนบ Token ก่อนทำรายการค่ะ 🔒',
+                    'message' => 'คุณยังไม่ได้ล็อกอิน กรุณาแนบ Token ก่อนทำรายการ',
                     'user' => $user,
                 ], 401);
             }
@@ -43,7 +43,7 @@ class BookingAssignmentController extends Controller
             if (! in_array($user->role, ['admin', 'staff']) && $booking->user_id !== $user->id) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่อนุญาตค่ะนายท่าน! สิทธิ์นี้เฉพาะแอดมินหรือเจ้าของบุ๊กกิ้งเท่านั้นนะคะ 🙅‍♀️',
+                    'message' => 'ไม่อนุญาต สิทธิ์นี้เฉพาะแอดมินหรือเจ้าของบุ๊กกิ้งเท่านั้น',
                 ], 403);
             }
 
@@ -53,7 +53,7 @@ class BookingAssignmentController extends Controller
             if (! in_array($booking->status, ['paid', 'confirmed'])) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "ยังระบุเลขห้องไม่ได้ค่ะนายท่าน! สถานะปัจจุบันคือ '{$booking->status}' (ต้องจ่ายเงิน 'paid' หรือยืนยัน 'confirmed' ก่อนนะคะ) 💳",
+                    'message' => "ยังระบุเลขห้องไม่ได้ สถานะปัจจุบันคือ '{$booking->status}' (ต้องจ่ายเงิน 'paid' หรือยืนยัน 'confirmed' ก่อน)",
                 ], 422);
             }
 
@@ -68,13 +68,13 @@ class BookingAssignmentController extends Controller
                 if ($booking->bookingRooms()->count() === 0) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'เอ๊ะ! บุ๊กกิ้งนี้ยังไม่มีการจองห้องพักเข้ามาเลยนะคะนายท่าน! 💦',
+                        'message' => 'บุ๊กกิ้งนี้ยังไม่มีรายการห้องพัก',
                     ], 422);
                 }
 
                 return response()->json([
                     'status' => 'info',
-                    'message' => 'ห้องพักทั้งหมดในบุ๊กกิ้งนี้ถูกระบุเลขห้องเรียบร้อยแล้วค่ะนายท่าน! ✨',
+                    'message' => 'ห้องพักทั้งหมดในบุ๊กกิ้งนี้ถูกระบุเลขห้องเรียบร้อยแล้ว',
                 ]);
             }
 
@@ -94,7 +94,7 @@ class BookingAssignmentController extends Controller
             if (! $result->ok) {
                 $failedTypes = $unassignedRooms->map(fn ($br) => $br->room_type_id)->unique()->implode(', ');
                 $winner = $result->winner ?? 'none';
-                throw new \Exception("แย่แล้วค่ะนายท่าน! ไม่สามารถจัดห้องเป็น cluster ได้ในช่วงเวลาดังกล่าวค่ะ 😭 (room_type_id: {$failedTypes}) — algorithm: {$winner}");
+                throw new \Exception("ไม่สามารถจัดห้องเป็น cluster ได้ในช่วงเวลาดังกล่าว (room_type_id: {$failedTypes}) — algorithm: {$winner}");
             }
 
             foreach ($result->assignments as $brId => $roomId) {
@@ -106,7 +106,7 @@ class BookingAssignmentController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "หนูจัดการระบุเลขห้องอัตโนมัติให้จำนวน {$assignedCount} ห้องเรียบร้อยแล้วค่ะนายท่าน! 🎉",
+                'message' => "จัดการระบุเลขห้องอัตโนมัติให้จำนวน {$assignedCount} ห้องเรียบร้อยแล้ว",
                 // 🌟 (26/08/26): load addon ให้ format booking_rooms เหมือนกับ endpoint อื่นๆ
                 // 💳 (22/10/26): confirmations.slipImage — ประวัติส่งสลิป 1:N (array) แนบใน booking
                 'booking' => $booking->load(['bookingRooms.addon', 'confirmations.slipImage']),
@@ -121,7 +121,7 @@ class BookingAssignmentController extends Controller
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลการจองนี้ในระบบค่ะนายท่าน โปรดตรวจสอบ ID อีกครั้งนะคะ',
+                'message' => 'ไม่พบข้อมูลการจองนี้ในระบบ โปรดตรวจสอบ ID อีกครั้ง',
             ], 404);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -129,7 +129,7 @@ class BookingAssignmentController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'หนูขอโทษค่ะ เกิดข้อผิดพลาด: '.$e->getMessage(),
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
             ], 422);
         }
     }

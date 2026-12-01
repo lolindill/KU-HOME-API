@@ -440,7 +440,7 @@ class DiscountTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'status' => 'success',
-                'message' => 'ใส่โค้ดส่วนลดเรียบร้อยแล้วค่ะ! 🎟️',
+                'message' => 'ใส่โค้ดส่วนลดเรียบร้อยแล้ว',
             ]);
 
         $freshBooking = $booking->fresh();
@@ -688,7 +688,7 @@ class DiscountTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'โค้ด LIMITED2 ถูกใช้ครบโควตาแล้วค่ะ',
+                'message' => 'โค้ด LIMITED2 ถูกใช้ครบโควตาแล้ว',
             ]);
     }
 
@@ -722,7 +722,7 @@ class DiscountTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'นายท่านใช้โค้ด PERUSER3 ครบโควตาต่อคนแล้วค่ะ (3 ห้อง)',
+                'message' => 'คุณใช้โค้ด PERUSER3 ครบโควตาต่อคนแล้ว (3 ห้อง)',
             ]);
     }
 
@@ -875,7 +875,7 @@ class DiscountTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'status' => 'success',
-                'message' => 'ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้วค่ะ 🎟️',
+                'message' => 'ลบโค้ดส่วนลดออกจากการจองเรียบร้อยแล้ว',
             ]);
 
         $fresh = $booking->fresh();
@@ -971,7 +971,7 @@ class DiscountTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'status' => 'success',
-                'message' => 'โค้ดใช้งานได้ค่ะนายท่าน! ✨',
+                'message' => 'โค้ดใช้งานได้',
                 'discount' => [
                     'code' => 'PREVIEW_CODE',
                     'value' => 25,
@@ -1276,7 +1276,7 @@ class DiscountTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['value'])
-            ->assertJsonPath('errors.value.0', 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอค่ะ');
+            ->assertJsonPath('errors.value.0', 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอ');
 
         // ส่ง type พร้อม value ที่ถูกต้อง → 200
         $response2 = $this->actingAs($admin, 'sanctum')
@@ -1398,7 +1398,7 @@ class DiscountTest extends TestCase
         $this->actingAs($admin, 'sanctum')->putJson("/api/v1/bookings/{$third->id}/discount-code", [
             'code' => 'ORGQUOTA',
         ])->assertStatus(422)
-            ->assertJson(['message' => 'โค้ด ORGQUOTA ถูกใช้ครบโควตาแล้วค่ะ']);
+            ->assertJson(['message' => 'โค้ด ORGQUOTA ถูกใช้ครบโควตาแล้ว']);
     }
 
     public function test_create_discount_rejects_fixed_zero_but_allows_set_room_price_zero(): void

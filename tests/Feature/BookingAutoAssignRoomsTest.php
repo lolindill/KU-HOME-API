@@ -213,7 +213,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
 
         $response->assertStatus(403)
             ->assertJson([
-                'error' => 'Forbidden: พื้นที่หวงห้ามค่ะ! สิทธิ์ของนายท่านไม่เพียงพอ 🥺',
+                'error' => 'Forbidden: พื้นที่หวงห้าม สิทธิ์ของไม่เพียงพอ',
             ]);
     }
 
@@ -231,7 +231,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
 
         $response->assertStatus(403)
             ->assertJson([
-                'error' => 'Forbidden: พื้นที่หวงห้ามค่ะ! สิทธิ์ของนายท่านไม่เพียงพอ 🥺',
+                'error' => 'Forbidden: พื้นที่หวงห้าม สิทธิ์ของไม่เพียงพอ',
             ]);
     }
 
@@ -252,7 +252,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
         $response->assertStatus(404)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลการจองนี้ในระบบค่ะนายท่าน โปรดตรวจสอบ ID อีกครั้งนะคะ',
+                'message' => 'ไม่พบข้อมูลการจองนี้ในระบบ โปรดตรวจสอบ ID อีกครั้ง',
             ]);
     }
 
@@ -283,7 +283,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
             ->assertJson([
                 'status' => 'error',
             ]);
-        $this->assertStringContainsString("ยังระบุเลขห้องไม่ได้ค่ะนายท่าน! สถานะปัจจุบันคือ 'draft'", $response->json('message'));
+        $this->assertStringContainsString("ยังระบุเลขห้องไม่ได้ สถานะปัจจุบันคือ 'draft'", $response->json('message'));
     }
 
     /**
@@ -301,7 +301,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
             ->assertJson([
                 'status' => 'error',
             ]);
-        $this->assertStringContainsString("ยังระบุเลขห้องไม่ได้ค่ะนายท่าน! สถานะปัจจุบันคือ 'pending'", $response->json('message'));
+        $this->assertStringContainsString("ยังระบุเลขห้องไม่ได้ สถานะปัจจุบันคือ 'pending'", $response->json('message'));
     }
 
     /**
@@ -317,7 +317,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
         $response->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
-                'message' => 'เอ๊ะ! บุ๊กกิ้งนี้ยังไม่มีการจองห้องพักเข้ามาเลยนะคะนายท่าน! 💦',
+                'message' => 'บุ๊กกิ้งนี้ยังไม่มีรายการห้องพัก',
             ]);
     }
 
@@ -340,7 +340,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'status' => 'info',
-                'message' => 'ห้องพักทั้งหมดในบุ๊กกิ้งนี้ถูกระบุเลขห้องเรียบร้อยแล้วค่ะนายท่าน! ✨',
+                'message' => 'ห้องพักทั้งหมดในบุ๊กกิ้งนี้ถูกระบุเลขห้องเรียบร้อยแล้ว',
             ]);
 
         $this->assertSame((string) $room1->id, (string) $br1->fresh()->room_id);

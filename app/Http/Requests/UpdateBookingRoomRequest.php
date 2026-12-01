@@ -82,7 +82,7 @@ class UpdateBookingRoomRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -90,7 +90,7 @@ class UpdateBookingRoomRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -99,7 +99,7 @@ class UpdateBookingRoomRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -107,7 +107,7 @@ class UpdateBookingRoomRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -148,22 +148,22 @@ class UpdateBookingRoomRequest extends FormRequest
             'check_in.after_or_equal' => BookingRule::checkInMessage($this->user('sanctum')),
             'check_out.required' => 'กรุณาระบุวันที่เช็คเอาท์',
             'check_out.after' => 'วันที่เช็คเอาท์ต้องอยู่หลังวันที่เช็คอิน',
-            'bed_preference.in' => 'bed_preference ต้องเป็น king_size เท่านั้นค่ะ',
-            'price_per_night.integer' => 'ราคาต่อคืนต้องเป็นตัวเลขจำนวนเต็มค่ะ',
-            'price_per_night.min' => 'ราคาต่อคืนต้องไม่ติดลบค่ะ',
-            'apply_new_rate.boolean' => 'สถานะการคิดเรทห้องใหม่ (apply_new_rate) ต้องเป็น true หรือ false ค่ะ 💳',
-            'addons.early_checkin.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'addons.early_checkin.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.early_checkin.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.late_checkout.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'addons.late_checkout.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.late_checkout.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.early_hours.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'addons.early_hours.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.early_hours.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.late_hours.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'addons.late_hours.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'addons.late_hours.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
+            'bed_preference.in' => 'bed_preference ต้องเป็น king_size เท่านั้น',
+            'price_per_night.integer' => 'ราคาต่อคืนต้องเป็นตัวเลขจำนวนเต็ม',
+            'price_per_night.min' => 'ราคาต่อคืนต้องไม่ติดลบ',
+            'apply_new_rate.boolean' => 'สถานะการคิดเรทห้องใหม่ (apply_new_rate) ต้องเป็น true หรือ false',
+            'addons.early_checkin.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'addons.early_checkin.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.early_checkin.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.late_checkout.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'addons.late_checkout.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.late_checkout.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.early_hours.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'addons.early_hours.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.early_hours.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.late_hours.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'addons.late_hours.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'addons.late_hours.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
         ];
     }
 }
