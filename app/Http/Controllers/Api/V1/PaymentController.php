@@ -18,7 +18,7 @@ class PaymentController extends Controller
     {
         return response()->json([
             'status' => 'error',
-            'message' => 'Webhook deprecated — ใช้ POST /api/v1/bookings/{id}/confirm แทนค่ะนายท่าน (รองรับ admin verify ผ่าน booking_confirmations table)',
+            'message' => 'Webhook deprecated — ใช้ POST /api/v1/bookings/{id}/confirm แทน (รองรับ admin verify ผ่าน booking_confirmations table)',
         ], 410);
     }
 }

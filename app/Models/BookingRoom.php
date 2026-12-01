@@ -94,14 +94,14 @@ class BookingRoom extends Model
         if (! isset($validTransitions[$current]) ||
             ! isset($validTransitions[$current][$newStatus])) {
             throw new Exception(
-                "ไม่อนุญาตให้เปลี่ยนสถานะห้องจาก '{$current}' → '{$newStatus}' ตาม Flow ระบบค่ะ",
+                "ไม่อนุญาตให้เปลี่ยนสถานะห้องจาก '{$current}' → '{$newStatus}' ตาม Flow ระบบ",
                 422
             );
         }
 
         $requiredRoles = $validTransitions[$current][$newStatus];
         if (! in_array($userRole, $requiredRoles)) {
-            throw new Exception('ไม่มีสิทธิ์ดำเนินการสถานะห้องค่ะ!', 403);
+            throw new Exception('ไม่มีสิทธิ์ดำเนินการสถานะห้อง', 403);
         }
 
         $this->status = $newStatus;

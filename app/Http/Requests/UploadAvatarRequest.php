@@ -27,11 +27,11 @@ class UploadAvatarRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.required' => 'กรุณาแนบไฟล์รูปโปรไฟล์ค่ะนายท่าน 📎',
-            'file.file' => 'ไฟล์ที่ส่งมาไม่ถูกต้องค่ะ',
-            'file.image' => 'กรุณาส่งไฟล์รูปภาพเท่านั้นค่ะ',
-            'file.mimes' => 'รองรับเฉพาะไฟล์รูปภาพ (jpeg, png, jpg, webp) เท่านั้นค่ะ',
-            'file.max' => 'ขนาดไฟล์ต้องไม่เกิน 2MB ค่ะ',
+            'file.required' => 'กรุณาแนบไฟล์รูปโปรไฟล์',
+            'file.file' => 'ไฟล์ที่ส่งมาไม่ถูกต้อง',
+            'file.image' => 'กรุณาส่งไฟล์รูปภาพเท่านั้น',
+            'file.mimes' => 'รองรับเฉพาะไฟล์รูปภาพ (jpeg, png, jpg, webp) เท่านั้น',
+            'file.max' => 'ขนาดไฟล์ต้องไม่เกิน 2MB',
         ];
     }
 }

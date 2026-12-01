@@ -7,7 +7,6 @@ use App\Http\Requests\AdjustStockInventoryRequest;
 use App\Http\Requests\StoreStockInventoryRequest;
 use App\Http\Requests\UpdateStockInventoryRequest;
 use App\Models\StockInventory;
-use App\Models\StockMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +30,7 @@ class StockController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || ! in_array($user->role, ['admin', 'staff', 'housekeeping'], true)) {
-            abort(403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลสต็อกสินค้าค่ะ 🔒');
+            abort(403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลสต็อกสินค้า');
         }
     }
 
@@ -42,7 +41,7 @@ class StockController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
-            abort(403, 'เฉพาะผู้ดูแลระบบหรือเจ้าหน้าที่เท่านั้นที่สามารถจัดการสต็อกสินค้าได้ค่ะ 🔒');
+            abort(403, 'เฉพาะผู้ดูแลระบบหรือเจ้าหน้าที่เท่านั้นที่สามารถจัดการสต็อกสินค้าได้');
         }
     }
 
@@ -154,7 +153,7 @@ class StockController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'เพิ่มรายการสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน ✨',
+            'message' => 'เพิ่มรายการสินค้าในคลังเรียบร้อยแล้ว',
             'data' => $item->fresh(),
             'stock' => $item->fresh(),
         ], 201);
@@ -204,7 +203,7 @@ class StockController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'อัปเดตข้อมูลสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน ✨',
+            'message' => 'อัปเดตข้อมูลสินค้าในคลังเรียบร้อยแล้ว',
             'data' => $item->fresh(),
             'stock' => $item->fresh(),
         ]);
@@ -222,7 +221,7 @@ class StockController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ลบรายการสินค้าในคลังเรียบร้อยแล้วค่ะนายท่าน 🗑️',
+            'message' => 'ลบรายการสินค้าในคลังเรียบร้อยแล้ว',
         ]);
     }
 
@@ -249,7 +248,7 @@ class StockController extends Controller
                 }
 
                 if ($newQuantity < 0) {
-                    throw new \InvalidArgumentException('จำนวนสินค้าคงเหลือไม่สามารถติดลบได้ค่ะนายท่าน 🥺');
+                    throw new \InvalidArgumentException('จำนวนสินค้าคงเหลือไม่สามารถติดลบได้');
                 }
 
                 $movement = $item->recordMovement(
@@ -271,7 +270,7 @@ class StockController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ปรับปรุงจำนวนสต็อกสินค้าเรียบร้อยแล้วค่ะนายท่าน ✨',
+            'message' => 'ปรับปรุงจำนวนสต็อกสินค้าเรียบร้อยแล้ว',
             'data' => $item->fresh(),
             'stock' => $item->fresh(),
             'movement' => $movement,

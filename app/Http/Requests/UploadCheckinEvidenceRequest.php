@@ -33,13 +33,13 @@ class UploadCheckinEvidenceRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'file.required' => 'กรุณาแนบไฟล์หลักฐานการเข้าพักค่ะนายท่าน 📎',
-            'file.file' => 'ไฟล์ที่ส่งมาไม่ถูกต้องค่ะ',
-            'file.mimes' => 'รองรับเฉพาะไฟล์รูปภาพ (jpeg, png, jpg, webp) หรือไฟล์ PDF เท่านั้นค่ะ',
-            'file.max' => 'ขนาดไฟล์ต้องไม่เกิน 10MB ค่ะ',
-            'type.required' => 'กรุณาระบุประเภทของหลักฐานค่ะ (id_card, registration, guest_register, pdpa, other)',
-            'type.in' => 'ประเภทหลักฐานไม่ถูกต้องค่ะ รองรับเฉพาะ id_card, registration, guest_register, pdpa, other เท่านั้น',
-            'note.max' => 'หมายเหตุต้องมีความยาวไม่เกิน 1000 ตัวอักษรค่ะ',
+            'file.required' => 'กรุณาแนบไฟล์หลักฐานการเข้าพัก',
+            'file.file' => 'ไฟล์ที่ส่งมาไม่ถูกต้อง',
+            'file.mimes' => 'รองรับเฉพาะไฟล์รูปภาพ (jpeg, png, jpg, webp) หรือไฟล์ PDF เท่านั้น',
+            'file.max' => 'ขนาดไฟล์ต้องไม่เกิน 10MB',
+            'type.required' => 'กรุณาระบุประเภทของหลักฐาน (id_card, registration, guest_register, pdpa, other)',
+            'type.in' => 'ประเภทหลักฐานไม่ถูกต้อง รองรับเฉพาะ id_card, registration, guest_register, pdpa, other เท่านั้น',
+            'note.max' => 'หมายเหตุต้องมีความยาวไม่เกิน 1000 ตัวอักษร',
         ];
     }
 }

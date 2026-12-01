@@ -111,12 +111,12 @@ class AddonPricing
     private static function normalizeCode(?string $code, ?Addon $existing, array $availableRates): ?string
     {
         if ($availableRates === []) {
-            throw new Exception('ระบบยังไม่มีเรทอาหารเช้า (global_rates code ขึ้นต้น breakfast) ให้เลือกค่ะ 🥺', 422);
+            throw new Exception('ระบบยังไม่มีเรทอาหารเช้า (global_rates code ขึ้นต้น breakfast) ให้เลือก', 422);
         }
 
         if ($code !== null && $code !== '') {
             if (! isset($availableRates[$code])) {
-                throw new Exception("เรทอาหารเช้า '{$code}' ไม่มีในระบบ หรือถูกปิดใช้งานอยู่ค่ะ 🥺", 422);
+                throw new Exception("เรทอาหารเช้า '{$code}' ไม่มีในระบบ หรือถูกปิดใช้งานอยู่", 422);
             }
 
             return $code;
@@ -203,19 +203,19 @@ class AddonPricing
             foreach ($raw as $night => $qty) {
                 if (! isset($validNights[(string) $night])) {
                     throw new Exception(
-                        "วันที่เตียงเสริม '{$night}' อยู่นอกช่วงคืนพัก ({$in->toDateString()} ถึง {$out->toDateString()} — วันเช็คเอาท์ไม่นับ) ค่ะ 🛏️",
+                        "วันที่เตียงเสริม '{$night}' อยู่นอกช่วงคืนพัก ({$in->toDateString()} ถึง {$out->toDateString()} — วันเช็คเอาท์ไม่นับ)",
                         422
                     );
                 }
                 $qty = (int) $qty;
                 if ($qty < 0) {
-                    throw new Exception("จำนวนเตียงเสริมคืน {$night} ต้องไม่ติดลบค่ะ 🛏️", 422);
+                    throw new Exception("จำนวนเตียงเสริมคืน {$night} ต้องไม่ติดลบ", 422);
                 }
                 if ($qty === 0) {
                     continue;
                 }
                 if ($maxPerNight !== null && $qty > $maxPerNight) {
-                    throw new Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$maxPerNight} ต่อคืน) ค่ะ 🛏️", 422);
+                    throw new Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$maxPerNight} ต่อคืน)", 422);
                 }
                 $map[(string) $night] = $qty;
             }

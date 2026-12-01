@@ -200,7 +200,7 @@ final class RoomStatePeriodService
     private function assertWindow(Carbon $start, ?Carbon $end): void
     {
         if ($end !== null && $end->lte($start)) {
-            throw new \Exception('end_date ต้องมากกว่า start_date ค่ะนายท่าน (end เป็น exclusive — วันที่ห้องกลับมาขาย)', 422);
+            throw new \Exception('end_date ต้องมากกว่า start_date (end เป็น exclusive — วันที่ห้องกลับมาขาย)', 422);
         }
     }
 

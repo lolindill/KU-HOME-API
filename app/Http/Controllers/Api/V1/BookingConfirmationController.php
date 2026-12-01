@@ -49,7 +49,7 @@ class BookingConfirmationController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user) {
-            return $this->error('ต้อง login ก่อนถึงจะส่งหลักฐานการชำระได้ค่ะนายท่าน', 401);
+            return $this->error('ต้อง login ก่อนถึงจะส่งหลักฐานการชำระได้', 401);
         }
 
         $booking = Booking::findOrFail($bookingId);
@@ -68,7 +68,7 @@ class BookingConfirmationController extends Controller
         // - role อื่น: เฉพาะบิลที่ตัวเองเป็นเจ้าของเท่านั้น
         if ((! $isAdmin && ! $isStaff && ! $isOwner)
             || ($isStaff && ! $isOwner && in_array($booking->status, ['draft', 'verify_error'], true))) {
-            return $this->error('ไม่มีสิทธิ์ส่งหลักฐานการชำระสำหรับ booking นี้ค่ะ', 403);
+            return $this->error('ไม่มีสิทธิ์ส่งหลักฐานการชำระสำหรับ booking นี้', 403);
         }
 
         // state guard — non-admin/non-staff รับเฉพาะ draft/verify_error
@@ -100,7 +100,7 @@ class BookingConfirmationController extends Controller
         // 💳 (06/11/26): deferred ไม่มีวันหมดอายุ — CleanupExpiredDrafts ยกเว้น deferred อยู่แล้ว
         //    (ยึด slot ต่อแม้เลย 15 นาที) จึงต้องข้าม deadline guard ไม่งั้นบิล deferred เกิน 15 นาทีส่งสลิปไม่ได้
         if (! $isDeferred && $booking->status === 'draft' && $booking->payment_deadline && Carbon::now()->isAfter($booking->payment_deadline)) {
-            return $this->error('หมดเวลาชำระเงินแล้วค่ะ ไม่สามารถดำเนินการได้', 422);
+            return $this->error('หมดเวลาชำระเงินแล้ว ไม่สามารถดำเนินการได้', 422);
         }
 
         // 🚦 1 pending max guard — กัน spam (ต้องรอ admin ตรวจก่อนถึงจะส่งใหม่ได้)
@@ -109,7 +109,7 @@ class BookingConfirmationController extends Controller
             ->exists();
         if ($existingPending) {
             return $this->error(
-                'มีหลักฐานการชำระที่รอตรวจสอบอยู่แล้ว — รอแอดมินตรวจสอบก่อนค่ะนายท่าน',
+                'มีหลักฐานการชำระที่รอตรวจสอบอยู่แล้ว — รอแอดมินตรวจสอบก่อน',
                 422
             );
         }
@@ -118,7 +118,7 @@ class BookingConfirmationController extends Controller
         foreach ($booking->bookingRooms as $room) {
             $guests = $room->guests;
             if (empty($guests) || ! is_array($guests) || count($guests) < 1) {
-                return $this->error('กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงินค่ะ 🥺', 422);
+                return $this->error('กรุณาระบุข้อมูลผู้เข้าพักอย่างน้อย 1 คนต่อห้องก่อนส่งหลักฐานการชำระเงิน', 422);
             }
         }
 
@@ -133,7 +133,7 @@ class BookingConfirmationController extends Controller
 
             $lockedIsOwner = $booking->user_id === $user->id;
             if ($isStaff && ! $lockedIsOwner && in_array($booking->status, ['draft', 'verify_error'], true)) {
-                throw new Exception('ไม่มีสิทธิ์ส่งหลักฐานการชำระสำหรับ booking นี้ค่ะ', 403);
+                throw new Exception('ไม่มีสิทธิ์ส่งหลักฐานการชำระสำหรับ booking นี้', 403);
             }
 
             if (! in_array($booking->status, $allowedStates, true)) {
@@ -145,7 +145,7 @@ class BookingConfirmationController extends Controller
                 ->lockForUpdate()
                 ->exists();
             if ($existingPending) {
-                throw new Exception('มีหลักฐานการชำระที่รอตรวจสอบอยู่แล้ว — รอแอดมินตรวจสอบก่อนค่ะนายท่าน', 422);
+                throw new Exception('มีหลักฐานการชำระที่รอตรวจสอบอยู่แล้ว — รอแอดมินตรวจสอบก่อน', 422);
             }
 
             // 🖼️ (19/08/26): เก็บไฟล์ slip บน private disk (storage/app/private/slips — เว็บเปิดตรงๆ ไม่ได้)
@@ -249,8 +249,8 @@ class BookingConfirmationController extends Controller
                 'status' => 'success',
                 // 💳 (06/11/26 + 16/11/26): admin/staff instant-verify (deferred ทุกสถานะโดย admin / paid,confirmed โดย admin+staff)
                 'message' => $isInstantVerify
-                    ? "ยืนยันการชำระเงินทันที ({$user->role}) — บิลอัปเดตสถานะตาม state machine แล้วค่ะนายท่าน"
-                    : 'ส่งหลักฐานการชำระเรียบร้อย — รอแอดมินตรวจสอบค่ะนายท่าน',
+                    ? "ยืนยันการชำระเงินทันที ({$user->role}) — บิลอัปเดตสถานะตาม state machine แล้ว"
+                    : 'ส่งหลักฐานการชำระเรียบร้อย — รอแอดมินตรวจสอบ',
                 'confirmation_id' => $confirmation->id,
                 'confirmation_status' => $confirmation->status,
                 // 💳 (25/09/26, ticket 05 หัวข้อ 3): echo ยอดที่แจ้ง + ยอดที่ระบบคาด + สถานะ
@@ -288,7 +288,7 @@ class BookingConfirmationController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || $user->role !== 'admin') {
-            return $this->error('ต้องเป็นแอดมินเท่านั้นถึงจะยืนยันได้ค่ะนายท่าน', 403);
+            return $this->error('ต้องเป็นแอดมินเท่านั้นถึงจะยืนยันได้', 403);
         }
 
         $confirmation = BookingConfirmation::with('booking')->findOrFail($id);
@@ -396,7 +396,7 @@ class BookingConfirmationController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || $user->role !== 'admin') {
-            return $this->error('ต้องเป็นแอดมินเท่านั้นถึงจะปฏิเสธได้ค่ะนายท่าน', 403);
+            return $this->error('ต้องเป็นแอดมินเท่านั้นถึงจะปฏิเสธได้', 403);
         }
 
         $confirmation = BookingConfirmation::with('booking')->findOrFail($id);
@@ -457,7 +457,7 @@ class BookingConfirmationController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || $user->role !== 'admin') {
-            return $this->error('ต้องเป็นแอดมินเท่านั้นค่ะนายท่าน', 403);
+            return $this->error('ต้องเป็นแอดมินเท่านั้น', 403);
         }
 
         // 💳 (25/09/26, ticket 05 หัวข้อ 6): booking ถูก eager load แล้ว → accessor expected_amount
@@ -500,6 +500,6 @@ class BookingConfirmationController extends Controller
 
         Log::error('Booking confirmation review failed: '.$e->getMessage());
 
-        return $this->error('เกิดข้อผิดพลาดบางอย่าง กรุณาลองใหม่ค่ะนายท่าน 😭', 500);
+        return $this->error('เกิดข้อผิดพลาดบางอย่าง กรุณาลองใหม่', 500);
     }
 }

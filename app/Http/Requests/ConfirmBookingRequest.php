@@ -44,8 +44,8 @@ class ConfirmBookingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'amount.integer' => 'ยอดเงินที่ชำระต้องเป็นตัวเลขจำนวนเต็ม (บาท) ค่ะ 💳',
-            'amount.min' => 'ยอดเงินที่ชำระต้องมากกว่า 0 บาทค่ะ 💳',
+            'amount.integer' => 'ยอดเงินที่ชำระต้องเป็นตัวเลขจำนวนเต็ม (บาท)',
+            'amount.min' => 'ยอดเงินที่ชำระต้องมากกว่า 0 บาท',
         ];
     }
 }

@@ -68,7 +68,7 @@ return Application::configure(basePath: $baseDir)
             if ($request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'กรุณาเข้าสู่ระบบก่อนนะคะนายท่าน!',
+                    'message' => 'กรุณาเข้าสู่ระบบก่อน',
                 ], 401);
             }
         });

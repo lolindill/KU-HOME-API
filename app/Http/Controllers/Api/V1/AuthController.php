@@ -44,14 +44,14 @@ class AuthController extends Controller
             if (in_array($sqlState, ['23000', '23505'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'อีเมลนี้ถูกใช้งานแล้วค่ะ',
+                    'message' => 'อีเมลนี้ถูกใช้งานแล้ว',
                 ], 409);
             }
 
             // DB error อื่นๆ → 500 (ไม่ leak)
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในระบบฐานข้อมูล กรุณาลองใหม่อีกครั้งค่ะ',
+                'message' => 'เกิดข้อผิดพลาดในระบบฐานข้อมูล กรุณาลองใหม่อีกครั้ง',
             ], 500);
         } catch (Throwable $e) {
             // 🚨 error อื่นๆ ที่ไม่ใช่ DB → 500 generic (ไม่ leak getMessage)
@@ -63,7 +63,7 @@ class AuthController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการสมัครสมาชิก กรุณาลองใหม่อีกครั้งค่ะ',
+                'message' => 'เกิดข้อผิดพลาดในการสมัครสมาชิก กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
 
@@ -90,7 +90,7 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'อีเมลหรือรหัสผ่านไม่ถูกต้องค่ะ',
+                'message' => 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
             ], 401);
         }
 
@@ -115,7 +115,7 @@ class AuthController extends Controller
     {
         return response()->json([
             'status' => 'error',
-            'message' => 'บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบค่ะ 🔒',
+            'message' => 'บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
         ], 403);
     }
 

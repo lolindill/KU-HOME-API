@@ -74,7 +74,7 @@ class FrontDeskController extends Controller
                 ->overlapping($checkIn, $checkOut, RoomStatePeriod::KIND_RESERVED)
                 ->exists();
             if ($hasReservedPeriod && ! IncludeReservedGate::enabled($request)) {
-                throw new \Exception("Room number {$room->room_number} is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรองค่ะนายท่าน");
+                throw new \Exception("Room number {$room->room_number} is a reserved (สำรอง) room for those dates — admin ต้องส่ง include_reserved เพื่อใช้ห้องสำรอง");
             }
 
             // ⏱️ overlap guard — ห้าม walk-in ทับห้องที่มี BR อื่น (holdingSlot) ยึดทับช่วงพัก
@@ -154,7 +154,7 @@ class FrontDeskController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะ Check-in ได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะ Check-in ได้',
             ], 403);
         }
 
@@ -176,13 +176,13 @@ class FrontDeskController extends Controller
             // 🌟 Guard สถานะห้อง (BR): เช็คอินได้เฉพาะ draft/confirmed (draft จะถูก promote ต่อไป)
             if ($bookingRoom->status === 'checked_in') {
                 throw new \Exception(
-                    "ไม่สามารถเช็คอินได้ค่ะนายท่าน ห้องรายการจอง ID {$bookingRoom->id} ถูกเช็คอินไปแล้ว ไม่สามารถเช็คอินซ้ำได้นะคะ",
+                    "ไม่สามารถเช็คอินได้ ห้องรายการจอง ID {$bookingRoom->id} ถูกเช็คอินไปแล้ว ไม่สามารถเช็คอินซ้ำได้",
                     422
                 );
             }
             if (! in_array($bookingRoom->status, ['draft', 'confirmed'])) {
                 throw new \Exception(
-                    "ไม่สามารถเช็คอินได้ค่ะนายท่าน ห้องนี้สถานะ '{$bookingRoom->status}' แล้ว (รับเฉพาะ draft หรือ confirmed เท่านั้นนะคะ)",
+                    "ไม่สามารถเช็คอินได้ ห้องนี้สถานะ '{$bookingRoom->status}' แล้ว (รับเฉพาะ draft หรือ confirmed เท่านั้น)",
                     422
                 );
             }
@@ -193,17 +193,17 @@ class FrontDeskController extends Controller
             // 🌟 (2026-11-06) per-room: ห้องแรกที่เข้าเป็นตัว promote บิล paid → confirmed
             if ($booking->status === 'draft') {
                 throw new \Exception(
-                    'ไม่สามารถเช็คอินได้ค่ะนายท่าน เนื่องจากรายการจองยังไม่ได้รับชำระเงิน '.
-                    'กรุณาบันทึกการรับชำระเงินก่อน (draft → paid) แล้วจึงกลับมาเช็คอินนะคะ'
+                    'ไม่สามารถเช็คอินได้ เนื่องจากรายการจองยังไม่ได้รับชำระเงิน '.
+                    'กรุณาบันทึกการรับชำระเงินก่อน (draft → paid) แล้วจึงกลับมาเช็คอิน'
                 );
             } elseif (in_array($booking->status, ['pending', 'verify_error'])) {
                 throw new \Exception(
-                    "ไม่สามารถเช็คอินได้ค่ะนายท่าน สถานะการจองปัจจุบันคือ '{$booking->status}' (ต้องเป็น paid หรือ confirmed เท่านั้นนะคะ)",
+                    "ไม่สามารถเช็คอินได้ สถานะการจองปัจจุบันคือ '{$booking->status}' (ต้องเป็น paid หรือ confirmed เท่านั้น)",
                     422
                 );
             } elseif ($booking->status === 'complete') {
                 throw new \Exception(
-                    'ไม่สามารถเช็คอินได้ค่ะนายท่าน รายการจองนี้ปิดบิล (complete) เรียบร้อยแล้วนะคะ',
+                    'ไม่สามารถเช็คอินได้ รายการจองนี้ปิดบิล (complete) เรียบร้อยแล้ว',
                     422
                 );
             } elseif ($booking->status === 'paid') {
@@ -219,7 +219,7 @@ class FrontDeskController extends Controller
                 if ($assignedRoom->room_type_id !== $bookingRoom->room_type_id) {
                     throw new \Exception(
                         "ห้องหมายเลข {$assignedRoom->room_number} (ประเภท: {$assignedRoom->roomType->name_en}) ".
-                        'ไม่ตรงกับประเภทห้องที่จองไว้ค่ะนายท่าน กรุณาตรวจสอบอีกครั้งนะคะ'
+                        'ไม่ตรงกับประเภทห้องที่จองไว้ กรุณาตรวจสอบอีกครั้ง'
                     );
                 }
 
@@ -235,7 +235,7 @@ class FrontDeskController extends Controller
                     throw new \Exception(
                         "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
                         "({$bookingRoom->check_in->toDateString()} – {$bookingRoom->check_out->toDateString()}) ".
-                        'ไม่สามารถเช็คอินได้ค่ะนายท่าน กรุณาเลือกห้องอื่นด้วย room_id นะคะ',
+                        'ไม่สามารถเช็คอินได้ กรุณาเลือกห้องอื่นด้วย room_id',
                         422
                     );
                 }
@@ -244,7 +244,7 @@ class FrontDeskController extends Controller
             }
 
             if (! $bookingRoom->room_id) {
-                throw new \Exception("ไม่สามารถเช็คอินได้ค่ะ รายการจอง ID {$bookingRoom->id} ยังไม่ได้ระบุหมายเลขห้องพักค่ะนายท่าน");
+                throw new \Exception("ไม่สามารถเช็คอินได้ รายการจอง ID {$bookingRoom->id} ยังไม่ได้ระบุหมายเลขห้องพัก");
             }
 
             $room = Room::lockForUpdate()->findOrFail($bookingRoom->room_id);
@@ -258,7 +258,7 @@ class FrontDeskController extends Controller
                 ->exists()) {
                 throw new \Exception(
                     "ห้อง {$room->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
-                    "({$bookingRoom->check_in->toDateString()} – {$bookingRoom->check_out->toDateString()}) ไม่สามารถเช็คอินได้ค่ะนายท่าน กรุณาย้ายห้องด้วย room_id นะคะ",
+                    "({$bookingRoom->check_in->toDateString()} – {$bookingRoom->check_out->toDateString()}) ไม่สามารถเช็คอินได้ กรุณาย้ายห้องด้วย room_id",
                     422
                 );
             }
@@ -295,7 +295,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Check-in completed successfully! 🎉',
+                'message' => 'Check-in completed successfully!',
                 'booking_id' => $booking->id,
                 'booking_status' => $booking->status,
                 'booking_room_id' => $bookingRoom->id,
@@ -313,7 +313,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบค่ะนายท่าน",
+                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบ",
             ], 404);
 
         } catch (\Exception $e) {
@@ -332,7 +332,7 @@ class FrontDeskController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะ Check-out ได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะ Check-out ได้',
             ], 403);
         }
 
@@ -352,7 +352,7 @@ class FrontDeskController extends Controller
             // 🌟 Refactor (25/06/26): เช็คที่ BR-level — เช็คเอาท์ได้เฉพาะห้องที่ checked_in
             if ($bookingRoom->status !== 'checked_in') {
                 throw new \Exception(
-                    "ไม่สามารถเช็คเอาท์ได้ค่ะนายท่าน ห้องนี้สถานะ '{$bookingRoom->status}' (ต้องเป็น checked_in เท่านั้นนะคะ)",
+                    "ไม่สามารถเช็คเอาท์ได้ ห้องนี้สถานะ '{$bookingRoom->status}' (ต้องเป็น checked_in เท่านั้น)",
                     422
                 );
             }
@@ -370,7 +370,7 @@ class FrontDeskController extends Controller
 
                 if ($totalPaid < $grandTotal) {
                     $pendingAmount = $grandTotal - $totalPaid;
-                    throw new \Exception("ยังมีรายการค้างชำระอยู่ {$pendingAmount} บาทค่ะนายท่าน กรุณารับชำระเงินก่อนนะคะ");
+                    throw new \Exception("ยังมีรายการค้างชำระอยู่ {$pendingAmount} บาท กรุณารับชำระเงินก่อน");
                 }
             }
 
@@ -418,7 +418,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อยค่ะ!',
+                'message' => 'Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อย',
                 'booking_id' => $booking->id,
                 'booking_status' => $booking->status,
                 'booking_room_id' => $bookingRoom->id,
@@ -437,7 +437,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบค่ะนายท่าน",
+                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบ",
             ], 404);
 
         } catch (\Exception $e) {
@@ -453,7 +453,7 @@ class FrontDeskController extends Controller
         if (! $user || $user->role !== 'admin') {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินเท่านั้นถึงจะ Mark No-Show ได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินเท่านั้นถึงจะ Mark No-Show ได้',
             ], 403);
         }
 
@@ -471,7 +471,7 @@ class FrontDeskController extends Controller
 
             // 🛡️ Guard 1: booking ที่จบไปแล้ว ทำอะไรต่อไม่ได้
             if ($booking->status === 'complete') {
-                throw new \Exception('รายการจองนี้จบสิ้นไปแล้วค่ะ ไม่สามารถ mark No-Show ได้');
+                throw new \Exception('รายการจองนี้จบสิ้นไปแล้ว ไม่สามารถ mark No-Show ได้');
             }
 
             // 🌟 เลือก BR ที่จะ mark (ถ้าไม่ส่ง booking_room_ids = ทุกห้อง)
@@ -480,7 +480,7 @@ class FrontDeskController extends Controller
                 : $booking->bookingRooms;
 
             if ($targetRooms->isEmpty()) {
-                throw new \Exception('ไม่พบห้องที่ระบุในรายการจองนี้ค่ะนายท่าน');
+                throw new \Exception('ไม่พบห้องที่ระบุในรายการจองนี้');
             }
 
             // 🛡️ Guard 2: ทุกห้องที่จะ mark ต้องเป็น draft หรือ confirmed เท่านั้น
@@ -489,8 +489,8 @@ class FrontDeskController extends Controller
             foreach ($targetRooms as $bRoom) {
                 if (! in_array($bRoom->status, ['draft', 'confirmed'], true)) {
                     throw new \Exception(
-                        "ไม่สามารถ mark No-Show ได้ค่ะนายท่าน เนื่องจากห้องมีสถานะ '{$bRoom->status}' ".
-                        "(ต้องเป็น 'draft' หรือ 'confirmed' เท่านั้น) กรุณาตรวจสอบอีกครั้งนะคะ"
+                        "ไม่สามารถ mark No-Show ได้ เนื่องจากห้องมีสถานะ '{$bRoom->status}' ".
+                        "(ต้องเป็น 'draft' หรือ 'confirmed' เท่านั้น) กรุณาตรวจสอบอีกครั้ง"
                     );
                 }
             }
@@ -520,7 +520,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Mark No-Show สำเร็จแล้วค่ะนายท่าน',
+                'message' => 'Mark No-Show สำเร็จแล้ว',
                 'booking_id' => $booking->id,
                 'booking_status' => $booking->status,
             ], 200);
@@ -531,7 +531,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบค่ะนายท่าน",
+                'message' => "ไม่พบข้อมูล {$modelName} ที่ระบุในระบบ",
             ], 404);
 
         } catch (\Exception $e) {
@@ -547,7 +547,7 @@ class FrontDeskController extends Controller
         if (! $user || ! in_array($user->role, ['admin', 'staff'])) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะบันทึกการรับชำระเงินได้ค่ะนายท่าน',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะบันทึกการรับชำระเงินได้',
             ], 403);
         }
 
@@ -639,7 +639,7 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => "เกิดข้อผิดพลาดในการดำเนินการ {$action} กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭",
+                'message' => "เกิดข้อผิดพลาดในการดำเนินการ {$action} กรุณาลองใหม่อีกครั้ง",
             ], 500);
         }
 

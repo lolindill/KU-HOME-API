@@ -38,7 +38,7 @@ class AdditionalChargeController extends Controller
             if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้นค่ะ',
+                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้น',
                 ], 403);
             }
 
@@ -52,20 +52,20 @@ class AdditionalChargeController extends Controller
 
             return response()->json(array_merge([
                 'status' => 'success',
-                'message' => 'ดึงรายการค่าใช้จ่ายเรียบร้อยแล้วค่ะ',
+                'message' => 'ดึงรายการค่าใช้จ่ายเรียบร้อยแล้ว',
                 'additional_charges' => $charges,
             ], $this->moneySnapshot($booking)), 200);
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบ booking ที่ระบุค่ะ',
+                'message' => 'ไม่พบ booking ที่ระบุ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Failed to list additional charges: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการดึงรายการ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการดึงรายการ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -79,7 +79,7 @@ class AdditionalChargeController extends Controller
             if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้นค่ะ',
+                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้น',
                 ], 403);
             }
 
@@ -103,7 +103,7 @@ class AdditionalChargeController extends Controller
 
             return response()->json(array_merge([
                 'status' => 'success',
-                'message' => 'บันทึกรายการค่าใช้จ่ายเรียบร้อยแล้วค่ะ 💸',
+                'message' => 'บันทึกรายการค่าใช้จ่ายเรียบร้อยแล้ว',
                 'additional_charge' => $charge->fresh(['booking.bookingRooms', 'bookingRoom.room', 'recorder']),
             ], $this->moneySnapshot($booking)), 201);
         } catch (\Exception $e) {
@@ -111,7 +111,7 @@ class AdditionalChargeController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการบันทึกรายการ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการบันทึกรายการ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -124,7 +124,7 @@ class AdditionalChargeController extends Controller
             if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้นค่ะ',
+                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้น',
                 ], 403);
             }
 
@@ -142,20 +142,20 @@ class AdditionalChargeController extends Controller
 
             return response()->json(array_merge([
                 'status' => 'success',
-                'message' => 'แก้ไขรายการเรียบร้อยแล้วค่ะ',
+                'message' => 'แก้ไขรายการเรียบร้อยแล้ว',
                 'additional_charge' => $charge->fresh(['booking.bookingRooms', 'bookingRoom.room', 'recorder']),
             ], $this->moneySnapshot($booking)), 200);
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบรายการที่ระบุค่ะ',
+                'message' => 'ไม่พบรายการที่ระบุ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Failed to update additional charge: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการแก้ไขรายการ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการแก้ไขรายการ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
@@ -168,7 +168,7 @@ class AdditionalChargeController extends Controller
             if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้นค่ะ',
+                    'message' => 'ต้องเป็นแอดมินหรือพนักงานหน้าเคาน์เตอร์เท่านั้น',
                 ], 403);
             }
 
@@ -182,20 +182,20 @@ class AdditionalChargeController extends Controller
 
             return response()->json(array_merge([
                 'status' => 'success',
-                'message' => 'ลบรายการเรียบร้อยแล้วค่ะ 🗑️',
+                'message' => 'ลบรายการเรียบร้อยแล้ว',
                 'additional_charge_id' => $id,
             ], $this->moneySnapshot($booking)), 200);
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบรายการที่ระบุค่ะ',
+                'message' => 'ไม่พบรายการที่ระบุ',
             ], 404);
         } catch (\Exception $e) {
             Log::error('Failed to delete additional charge: '.$e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการลบรายการ กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการลบรายการ กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }

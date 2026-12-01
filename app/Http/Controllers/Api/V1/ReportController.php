@@ -148,7 +148,7 @@ class ReportController extends Controller
             if ($config === null) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'ไม่พบรายงานที่ระบุค่ะ',
+                    'message' => 'ไม่พบรายงานที่ระบุ',
                 ], 404);
             }
 
@@ -159,7 +159,7 @@ class ReportController extends Controller
             if (! $user || ! in_array($user->role, $allowedRoles, true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานนี้ค่ะ',
+                    'message' => 'คุณไม่มีสิทธิ์เข้าถึงรายงานนี้',
                 ], 403);
             }
 
@@ -175,7 +175,7 @@ class ReportController extends Controller
             if (! in_array($format, ['xlsx', 'pdf'], true)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'format รองรับเฉพาะ xlsx หรือ pdf เท่านั้นค่ะ',
+                    'message' => 'format รองรับเฉพาะ xlsx หรือ pdf เท่านั้น',
                 ], 422);
             }
 
@@ -199,7 +199,7 @@ class ReportController extends Controller
 
             return response()->json([
                 'status' => 'error',
-                'message' => 'เกิดข้อผิดพลาดในการสร้างรายงาน กรุณาลองใหม่อีกครั้งค่ะนายท่าน 😭',
+                'message' => 'เกิดข้อผิดพลาดในการสร้างรายงาน กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }

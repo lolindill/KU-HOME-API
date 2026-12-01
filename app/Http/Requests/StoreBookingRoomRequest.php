@@ -49,7 +49,7 @@ class StoreBookingRoomRequest extends FormRequest
             if ($this->has('guests') && is_array($this->guests) && $this->filled('room_type_id')) {
                 $roomType = RoomType::find($this->room_type_id);
                 if ($roomType && count($this->guests) > $roomType->max_guests) {
-                    $validator->errors()->add('guests', "ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้ค่ะ 🥺");
+                    $validator->errors()->add('guests', "ผู้เข้าพักเกินจำนวนสูงสุด {$roomType->max_guests} คนของห้องประเภทนี้");
                 }
             }
         });

@@ -363,13 +363,13 @@ class Booking extends Model
         // เช็คว่า flow ถูกต้องไหม
         if (! array_key_exists($currentStatus, $validTransitions) ||
             ! array_key_exists($newStatus, $validTransitions[$currentStatus])) {
-            throw new Exception("ไม่อนุญาตให้เปลี่ยนสถานะจาก '{$currentStatus}' ไปเป็น '{$newStatus}' ตาม Flow ระบบค่ะนายท่าน", 422);
+            throw new Exception("ไม่อนุญาตให้เปลี่ยนสถานะจาก '{$currentStatus}' ไปเป็น '{$newStatus}' ตาม Flow ระบบ", 422);
         }
 
         // เช็ค Role
         $requiredRoles = $validTransitions[$currentStatus][$newStatus];
         if (! in_array($userRole, $requiredRoles)) {
-            throw new Exception('ไม่มีสิทธิ์ดำเนินการค่ะ!', 403);
+            throw new Exception('ไม่มีสิทธิ์ดำเนินการ', 403);
         }
 
         $this->status = $newStatus;

@@ -38,7 +38,7 @@ class GlobalRateController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ดึงรายการ Global Rates เรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'ดึงรายการ Global Rates เรียบร้อยแล้ว',
             'rates' => $rates,
         ], 200);
     }
@@ -49,7 +49,7 @@ class GlobalRateController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'ดึงข้อมูล Global Rate เรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'ดึงข้อมูล Global Rate เรียบร้อยแล้ว',
             'rate' => $rate,
         ], 200);
     }
@@ -77,7 +77,7 @@ class GlobalRateController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'อัปเดต Global Rate เรียบร้อยแล้วค่ะ! ✨',
+            'message' => 'อัปเดต Global Rate เรียบร้อยแล้ว',
             'rate' => $rate->fresh(),
         ], 200);
     }
@@ -91,7 +91,7 @@ class GlobalRateController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => "{$state} Global Rate เรียบร้อยแล้วค่ะ! ✨",
+            'message' => "{$state} Global Rate เรียบร้อยแล้ว",
             'rate' => $rate->fresh(),
         ], 200);
     }

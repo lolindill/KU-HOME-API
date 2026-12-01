@@ -25,7 +25,7 @@ class OrganizationController extends Controller
     {
         $user = $request->user('sanctum');
         if (! $user || $user->role !== 'admin') {
-            throw new \Exception('การจัดการองค์กรสำหรับแอดมินเท่านั้นค่ะนายท่าน 🔒', 403);
+            throw new \Exception('การจัดการองค์กรสำหรับแอดมินเท่านั้น', 403);
         }
     }
 
@@ -39,7 +39,7 @@ class OrganizationController extends Controller
         if ($e instanceof ModelNotFoundException) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'ไม่พบข้อมูลองค์กรที่ระบุค่ะ 🔎',
+                'message' => 'ไม่พบข้อมูลองค์กรที่ระบุ',
             ], 404);
         }
 
@@ -57,7 +57,7 @@ class OrganizationController extends Controller
 
         return response()->json([
             'status' => 'error',
-            'message' => 'เกิดข้อผิดพลาดในการประมวลผลข้อมูลองค์กรค่ะ 🥺',
+            'message' => 'เกิดข้อผิดพลาดในการประมวลผลข้อมูลองค์กร',
         ], 500);
     }
 
@@ -88,7 +88,7 @@ class OrganizationController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ดึงข้อมูลองค์กรเรียบร้อยแล้วค่ะ ✨',
+                'message' => 'ดึงข้อมูลองค์กรเรียบร้อยแล้ว',
                 'organizations' => $organizations,
             ], 200);
         } catch (\Throwable $e) {
@@ -108,7 +108,7 @@ class OrganizationController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'ดึงข้อมูลองค์กรเรียบร้อยแล้วค่ะ ✨',
+                'message' => 'ดึงข้อมูลองค์กรเรียบร้อยแล้ว',
                 'organization' => $organization,
             ], 200);
         } catch (\Throwable $e) {
@@ -132,7 +132,7 @@ class OrganizationController extends Controller
                     function ($attribute, $value, $fail) {
                         // 🛡️ เช็คซ้ำแบบ trim ก่อนเทียบ (DB unique จับค่าที่ต่างกันด้วยช่องว่างไม่ได้)
                         if (Organization::where('erp', trim((string) $value))->exists()) {
-                            $fail('รหัส ERP นี้ถูกใช้กับองค์กรอื่นแล้วค่ะ');
+                            $fail('รหัส ERP นี้ถูกใช้กับองค์กรอื่นแล้ว');
                         }
                     },
                 ],
@@ -147,7 +147,7 @@ class OrganizationController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'สร้างองค์กรเรียบร้อยแล้วค่ะ! ✨',
+                'message' => 'สร้างองค์กรเรียบร้อยแล้ว',
                 'organization' => $organization->fresh(),
             ], 201);
         } catch (\Throwable $e) {
@@ -178,7 +178,7 @@ class OrganizationController extends Controller
                         }
 
                         if (Organization::where('erp', $newErp)->where('id', '!=', $organization->id)->exists()) {
-                            $fail('รหัส ERP นี้ถูกใช้กับองค์กรอื่นแล้วค่ะ');
+                            $fail('รหัส ERP นี้ถูกใช้กับองค์กรอื่นแล้ว');
                         }
                     },
                 ],
@@ -193,7 +193,7 @@ class OrganizationController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'แก้ไของค์กรเรียบร้อยแล้วค่ะ! ✨',
+                'message' => 'แก้ไของค์กรเรียบร้อยแล้ว',
                 'organization' => $organization->fresh(),
             ], 200);
         } catch (\Throwable $e) {
@@ -217,7 +217,7 @@ class OrganizationController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'เปลี่ยนสถานะองค์กรเรียบร้อยแล้วค่ะ! ✨',
+                'message' => 'เปลี่ยนสถานะองค์กรเรียบร้อยแล้ว',
                 'organization' => $organization->fresh(),
             ], 200);
         } catch (\Throwable $e) {

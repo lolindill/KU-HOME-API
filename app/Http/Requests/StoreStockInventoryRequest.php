@@ -29,13 +29,13 @@ class StoreStockInventoryRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'item_name.required' => 'กรุณาระบุชื่อสินค้าหรือวัสดุสิ้นเปลืองค่ะนายท่าน ✨',
-            'quantity.integer' => 'จำนวนคงเหลือต้องเป็นตัวเลขจำนวนเต็มค่ะ',
-            'quantity.min' => 'จำนวนคงเหลือต้องไม่ติดลบค่ะ',
-            'reorder_point.integer' => 'จุดสั่งซื้อต้องเป็นตัวเลขจำนวนเต็มค่ะ',
-            'reorder_point.min' => 'จุดสั่งซื้อต้องไม่ติดลบค่ะ',
-            'max_stock.integer' => 'สต็อกสูงสุดต้องเป็นตัวเลขจำนวนเต็มค่ะ',
-            'max_stock.min' => 'สต็อกสูงสุดต้องไม่ติดลบค่ะ',
+            'item_name.required' => 'กรุณาระบุชื่อสินค้าหรือวัสดุสิ้นเปลือง',
+            'quantity.integer' => 'จำนวนคงเหลือต้องเป็นตัวเลขจำนวนเต็ม',
+            'quantity.min' => 'จำนวนคงเหลือต้องไม่ติดลบ',
+            'reorder_point.integer' => 'จุดสั่งซื้อต้องเป็นตัวเลขจำนวนเต็ม',
+            'reorder_point.min' => 'จุดสั่งซื้อต้องไม่ติดลบ',
+            'max_stock.integer' => 'สต็อกสูงสุดต้องเป็นตัวเลขจำนวนเต็ม',
+            'max_stock.min' => 'สต็อกสูงสุดต้องไม่ติดลบ',
         ];
     }
 }

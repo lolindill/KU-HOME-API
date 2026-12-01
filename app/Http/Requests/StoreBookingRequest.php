@@ -99,7 +99,7 @@ class StoreBookingRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -107,7 +107,7 @@ class StoreBookingRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -116,7 +116,7 @@ class StoreBookingRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -124,7 +124,7 @@ class StoreBookingRequest extends FormRequest
                 'nullable', 'integer', 'min:0', 'max:7',
                 function ($attribute, $value, $fail) {
                     if (is_bool($value)) {
-                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ');
+                        $fail('จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)');
                     }
                 },
             ],
@@ -175,19 +175,19 @@ class StoreBookingRequest extends FormRequest
         return [
             'source.required' => 'กรุณาระบุแหล่งที่มาของการจอง (online, admin, line)',
             'source.in' => 'แหล่งที่มาต้องเป็น online, admin หรือ line เท่านั้น',
-            'organize.max' => 'รหัสองค์กร (organize) ต้องไม่เกิน 100 ตัวอักษรค่ะ 🏛️',
-            'customer_name.max' => 'ชื่อผู้ติดต่อ/ผู้เข้าพัก (customer_name) ต้องไม่เกิน 255 ตัวอักษรค่ะ 🏛️',
-            'customer_phone.max' => 'เบอร์โทรศัพท์ต้องไม่เกิน 50 ตัวอักษรค่ะ 🏛️',
-            'customer_email.email' => 'รูปแบบอีเมลไม่ถูกต้องค่ะ 🏛️',
-            'customer_email.max' => 'อีเมลต้องไม่เกิน 255 ตัวอักษรค่ะ 🏛️',
+            'organize.max' => 'รหัสองค์กร (organize) ต้องไม่เกิน 100 ตัวอักษร',
+            'customer_name.max' => 'ชื่อผู้ติดต่อ/ผู้เข้าพัก (customer_name) ต้องไม่เกิน 255 ตัวอักษร',
+            'customer_phone.max' => 'เบอร์โทรศัพท์ต้องไม่เกิน 50 ตัวอักษร',
+            'customer_email.email' => 'รูปแบบอีเมลไม่ถูกต้อง',
+            'customer_email.max' => 'อีเมลต้องไม่เกิน 255 ตัวอักษร',
             'discount_code.max' => 'รหัสส่วนลดต้องไม่เกิน 50 ตัวอักษร',
-            'payment_type.in' => 'ประเภทการชำระเงินต้องเป็น full, deposit หรือ deferred เท่านั้นค่ะ 💳',
-            'deposit_amount.integer' => 'ยอดมัดจำต้องเป็นตัวเลขจำนวนเต็ม (บาท) ค่ะ 💳',
-            'deposit_amount.min' => 'ยอดมัดจำต้องมากกว่า 0 บาทค่ะ 💳',
-            'invoice_requested_at.date' => 'วันที่ขอใบแจ้งหนี้ต้องเป็นรูปแบบวันที่ที่ถูกต้องค่ะ 🧾',
-            'special_request.max' => 'คำขอพิเศษต้องไม่เกิน 2000 ตัวอักษรค่ะ 📝',
-            'comment.max' => 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษรค่ะ 📝',
-            'is_complimentary.boolean' => 'สถานะ complimentary ต้องเป็น true หรือ false ค่ะ 💳',
+            'payment_type.in' => 'ประเภทการชำระเงินต้องเป็น full, deposit หรือ deferred เท่านั้น',
+            'deposit_amount.integer' => 'ยอดมัดจำต้องเป็นตัวเลขจำนวนเต็ม (บาท)',
+            'deposit_amount.min' => 'ยอดมัดจำต้องมากกว่า 0 บาท',
+            'invoice_requested_at.date' => 'วันที่ขอใบแจ้งหนี้ต้องเป็นรูปแบบวันที่ที่ถูกต้อง',
+            'special_request.max' => 'คำขอพิเศษต้องไม่เกิน 2000 ตัวอักษร',
+            'comment.max' => 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร',
+            'is_complimentary.boolean' => 'สถานะ complimentary ต้องเป็น true หรือ false',
             'booking_rooms.required' => 'กรุณาระบุห้องที่ต้องการจองอย่างน้อย 1 ห้อง',
             'booking_rooms.array' => 'รูปแบบข้อมูลห้องที่จองไม่ถูกต้อง',
             'booking_rooms.max' => BookingRule::roomCapMessage($this->user('sanctum')),
@@ -197,19 +197,19 @@ class StoreBookingRequest extends FormRequest
             'booking_rooms.*.check_in.after_or_equal' => BookingRule::checkInMessage($this->user('sanctum')),
             'booking_rooms.*.check_out.required' => 'กรุณาระบุวันที่เช็คเอาท์ของแต่ละห้อง',
             'booking_rooms.*.check_out.after' => 'วันที่เช็คเอาท์ต้องอยู่หลังวันที่เช็คอินของห้องนั้น',
-            'booking_rooms.*.bed_preference.in' => 'bed_preference ต้องเป็น king_size เท่านั้นค่ะ',
-            'booking_rooms.*.addons.early_checkin.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'booking_rooms.*.addons.early_checkin.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.early_checkin.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.late_checkout.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'booking_rooms.*.addons.late_checkout.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.late_checkout.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.early_hours.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'booking_rooms.*.addons.early_hours.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.early_hours.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.late_hours.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7) ค่ะ',
-            'booking_rooms.*.addons.late_hours.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
-            'booking_rooms.*.addons.late_hours.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมงค่ะ',
+            'booking_rooms.*.bed_preference.in' => 'bed_preference ต้องเป็น king_size เท่านั้น',
+            'booking_rooms.*.addons.early_checkin.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'booking_rooms.*.addons.early_checkin.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.early_checkin.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.late_checkout.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'booking_rooms.*.addons.late_checkout.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.late_checkout.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.early_hours.integer' => 'จำนวนชั่วโมง early check-in ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'booking_rooms.*.addons.early_hours.min' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.early_hours.max' => 'ชั่วโมง early check-in ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.late_hours.integer' => 'จำนวนชั่วโมง late check-out ต้องเป็นตัวเลขจำนวนเต็ม (0-7)',
+            'booking_rooms.*.addons.late_hours.min' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
+            'booking_rooms.*.addons.late_hours.max' => 'ชั่วโมง late check-out ต้องอยู่ระหว่าง 0-7 ชั่วโมง',
         ];
     }
 }

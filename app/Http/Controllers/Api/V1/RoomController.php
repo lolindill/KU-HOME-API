@@ -866,7 +866,7 @@ class RoomController extends Controller
             //    (คอนเวนชัน AGENTS.md: generic message + Log::error)
             $message = $statusCode >= 400 && $statusCode < 500
                 ? $e->getMessage()
-                : 'เกิดข้อผิดพลาดภายในระบบ โปรดลองอีกครั้งในภายหลังค่ะ';
+                : 'เกิดข้อผิดพลาดภายในระบบ โปรดลองอีกครั้งในภายหลัง';
 
             return response()->json([
                 'status' => 'error',
