@@ -157,6 +157,7 @@ curl -s -H "Accept: application/json" -H "Authorization: Bearer <ADMIN_TOKEN>" h
 `app/Services/RoomAllocator/` — the **Hybrid+ (EA)** cluster algorithm (Phase 4, 2026-07-14). Replaces first-available greedy.
 
 - **`bed_preference` is a HARD constraint**, not a soft cost (was a bug — fixed). Filtering happens in every algorithm via `matchesBedPreference()`.
+  - 👑 **(2026-12-01)** จึงตรวจ pool ห้อง king ตั้งแต่ตอนจอง/แก้ห้องด้วย — `BookingController::assertKingCapacity()` ใน 4 write paths (คู่กับ check ราย room_type เดิม) สูตรเดียวกับ `GET /availability?bed_type=king_size` · รายละเอียด [`cline.md`](./cline.md) หัวข้อ "👑 King-size capacity guard"
 - **`walkCost` is the Final Judge** (Σ pairwise walking distance) — used to rank across algorithms.
 - Weights/caps are env-tunable via `config/allocation.php`.
 - Reference R&D: `docs/algo_test/room-algorithm-playground-eav3.html` + `room-algorithm-flow-explained.md`.

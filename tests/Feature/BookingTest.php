@@ -2460,7 +2460,8 @@ class BookingTest extends TestCase
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
         $this->createRoom($roomType);
-        $this->createRoom($roomType);
+        // 👑 (01/12/26) king guard — ต้องมีห้อง king ให้ BR ที่เปลี่ยนมาขอ king_size
+        $this->createRoom($roomType)->update(['bed_type' => 'king_size']);
 
         $booking = $this->createDraftBooking($user, $roomType, 2);
         [$br1, $br2] = $booking->bookingRooms->all();
@@ -2713,7 +2714,8 @@ class BookingTest extends TestCase
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
         $this->createRoom($roomType);
-        $this->createRoom($roomType);
+        // 👑 (01/12/26) king guard — ต้องมีห้อง king ให้ BR ที่ขอ king_size
+        $this->createRoom($roomType)->update(['bed_type' => 'king_size']);
 
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/bookings', [
             'source' => 'online',
@@ -2769,7 +2771,8 @@ class BookingTest extends TestCase
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
         $this->createRoom($roomType);
-        $this->createRoom($roomType);
+        // 👑 (01/12/26) king guard — ต้องมีห้อง king ให้ BR ที่ขอ king_size
+        $this->createRoom($roomType)->update(['bed_type' => 'king_size']);
 
         $booking = $this->createDraftBooking($user, $roomType, 1);
         $existingBrId = $booking->bookingRooms->first()->id;
