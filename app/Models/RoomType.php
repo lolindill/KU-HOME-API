@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Casts\PgBoolean;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +24,13 @@ class RoomType extends Model
      * รวม daily (general, ku_member), group (min_5_rooms, min_10_rooms), monthly
      * 💰 มาตรฐานเงินใหม่: storage = wire = integer บาท ไม่มีการแปลงที่ขอบ API แล้ว
      */
-    protected $appends = ['rates'];
+    protected $appends = ['rates', 'extra_bed_enabled'];
+
+    /**
+     * 🛏️ (01/12/26) ค่า default ฝั่ง model ให้ตรงกับ DB (NOT NULL DEFAULT 0) —
+     *    model ที่เพิ่ง create() โดยไม่ส่ง max_extra_beds จะได้ 0 ทันที ไม่ใช่ null
+     */
+    protected $attributes = ['max_extra_beds' => 0];
 
     /**
      * 🌟 ซ่อน relationship rows ออกจาก JSON response
@@ -34,8 +40,6 @@ class RoomType extends Model
     protected function casts(): array
     {
         return [
-            // 🌟 Fix PostgreSQL strict boolean (03/07/26): PgBoolean cast
-            'extra_bed_enabled' => PgBoolean::class,
             // 🌟 Fix L1 (03/07/26): integer casts สำหรับคอลัมน์ตัวเลข
             'max_guests' => 'integer',
             'max_extra_beds' => 'integer',
@@ -51,6 +55,19 @@ class RoomType extends Model
     {
         return $this->hasMany(GlobalRate::class, 'room_type_id', 'id')
             ->whereRaw('is_active = TRUE');
+    }
+
+    /**
+     * 🛏️ (01/12/26) extra_bed_enabled = computed จาก max_extra_beds > 0 (column ถูก drop แล้ว)
+     *    คงไว้ใน JSON เพื่อ wire format เดิมของ frontend · set = no-op (ค่าที่ส่งมาถูกทิ้ง —
+     *    seeder/test/payload เก่าที่ยังส่ง key นี้ไม่พัง) · "ไม่มีเตียงเสริม" = max_extra_beds = 0 เท่านั้น
+     */
+    protected function extraBedEnabled(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => (int) ($this->attributes['max_extra_beds'] ?? 0) > 0,
+            set: fn () => [],
+        );
     }
 
     /**

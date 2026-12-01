@@ -243,6 +243,7 @@ class BookingKuMemberPricingTest extends TestCase
         ]);
 
         $roomType = $this->createRoomTypeWithRates(1200, 1000);
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         $checkIn = Carbon::now()->addDays(14)->toDateString();

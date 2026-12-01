@@ -1197,6 +1197,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
         $this->createRoom($roomType);
 
@@ -1261,6 +1262,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([
@@ -1307,6 +1309,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([
@@ -1354,6 +1357,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([
@@ -1655,6 +1659,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([
@@ -1961,6 +1966,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([
@@ -2009,6 +2015,7 @@ class BookingTest extends TestCase
     {
         $user = User::factory()->create();
         $roomType = $this->createRoomType();
+        $roomType->update(['max_extra_beds' => 2]); // 🛏️ (01/12/26) legacy int ต้องผ่าน cap แล้ว
         $this->createRoom($roomType);
 
         GlobalRate::create([

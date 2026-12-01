@@ -55,7 +55,6 @@ class RoomSeeder extends Seeder
                 'name_en' => 'Superior',
                 'name_th' => 'ห้องซูพีเรียร์',
                 'max_guests' => 2,
-                'extra_bed_enabled' => false,
                 'max_extra_beds' => 0,
                 'extra_bed_price' => 0, // 0 บาท
                 'rates' => [
@@ -71,7 +70,6 @@ class RoomSeeder extends Seeder
                 'name_en' => 'Deluxe',
                 'name_th' => 'ห้องดีลักซ์',
                 'max_guests' => 2,
-                'extra_bed_enabled' => true,
                 'max_extra_beds' => 1,
                 'extra_bed_price' => 500, // 500 บาท (integer baht)
                 'rates' => [
@@ -87,7 +85,6 @@ class RoomSeeder extends Seeder
                 'name_en' => 'Suite',
                 'name_th' => 'ห้องสวีท',
                 'max_guests' => 4,
-                'extra_bed_enabled' => true,
                 'max_extra_beds' => 2,
                 'extra_bed_price' => 600, // 600 บาท (integer baht)
                 'rates' => [

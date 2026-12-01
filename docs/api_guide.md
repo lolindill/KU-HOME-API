@@ -3820,8 +3820,8 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 | `name_th`            | string    | Thai name                                |
 | `description`        | string    | Description (nullable)                   |
 | `max_guests`         | integer   | Max guests per room                      |
-| `extra_bed_enabled`  | boolean   | Whether extra beds are allowed (default: false) |
-| `max_extra_beds`     | integer   | Max extra beds allowed (default: 0)      |
+| `extra_bed_enabled`  | boolean   | **Virtual (01/12/26)** — computed `max_extra_beds > 0` (DB column dropped · read-only, ค่าที่ส่งมาถูกทิ้ง) |
+| `max_extra_beds`     | integer   | เพดานเตียงเสริมต่อคืน — **NOT NULL, default 0** · `0` = ไม่รองรับเตียงเสริม (ไม่มี "null = ไม่จำกัด") |
 | `extra_bed_price`    | string    | Price per extra bed — integer baht, non-decimal (e.g. `500` = 500 THB; storage = wire, 11/09/26) |
 | `rates`              | object    | **Virtual** — canonical rates object `{daily: {general, ku_member}, group: {min_5_rooms, min_10_rooms}, monthly}` in 2-dp decimal baht strings resolved from `global_rates`. Fallback `"0.00"` if missing/inactive. |
 | `created_at`         | timestamp |                                          |
@@ -4437,11 +4437,12 @@ Accept: application/json
       }
     }
     ```
+    🛏️ **เพดาน (01/12/26):** qty ทุกคืน ≤ `room_types.max_extra_beds` — เกิน → `422` "จำนวนเตียงเสริมคืน … เกินขีดสุดของประเภทห้อง (สูงสุด N ต่อคืน)" · type ที่ `max_extra_beds = 0` ส่งเตียงเสริม > 0 → `422` "ห้องประเภทนี้ไม่รองรับเตียงเสริม" · ใช้กับทั้ง canonical map และ legacy int ด้านล่าง · แก้ห้องที่เปลี่ยน `room_type_id` (draft PUT / batch / โหมด 2): map เดิมที่ไม่ได้ส่งมาใหม่ต้องไม่เกินเพดาน type ใหม่ด้วย (ส่ง `addons.extra_beds_by_night: {}` ล้างในคำขอเดียวกันได้) · ห้อง `checked_in` ไม่ตรวจ map เดิมซ้ำ
 - **การรองรับ Legacy Alias (ย้อนหลัง):**
   - ระบบยังคงรับและแปลงค่าผ่านคลาส `App\Services\Addon\AddonPricing` อัตโนมัติ:
     - ส่ง `breakfast_sets: {set_100, set_200}` (จำนวนชุดเดิม 05/10/26) → ชุดไหน > 0 = เปิด toggle + code ตามชุดนั้น (ทั้งคู่ > 0 เลือก set_200) · ทั้งคู่ 0 = ปิด
     - ส่ง `breakfast: N` (integer เด่า ๆ) → N > 0 = เปิด toggle + code `breakfast_200` (เรทเดิม), N = 0 = ปิด
-    - ส่ง `extra_bed: N` หรือ `extra_beds: N` (integer เดิม) → ถูก normalize เป็น flat map ทุกคืนเท่ากับ $N$ เตียงตลอดช่วงเวลาเข้าพัก
+    - ส่ง `extra_bed: N` หรือ `extra_beds: N` (integer เดิม) → ถูก normalize เป็น flat map ทุกคืนเท่ากับ $N$ เตียงตลอดช่วงเวลาเข้าพัก · 🛏️ (01/12/26) ตรวจเพดาน `max_extra_beds` เหมือน canonical (เดิมข้ามการตรวจ)
 
 ---
 

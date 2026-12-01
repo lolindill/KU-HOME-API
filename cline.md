@@ -2753,3 +2753,16 @@ Public route → cap `(end − start) ≤ 365` คืน (366 max) → เกิ
 - **ข้อสังเกตที่ยังไม่แก้:** attach/switch user ภายหลัง (`PUT /bookings/{id}` ticket 07) **ไม่ย้าย** `user_id` ของ redemption ตาม — slot ที่ถืออยู่ยังเป็นของเจ้าของเดิม (หรือ null) จึงไม่ถูกนับเข้าโควตาต่อคนของ user ใหม่ · พฤติกรรมนี้มีอยู่ก่อนแล้วตอน switch A→B
 - **Fixed ≥ 1 (มติเดียวกัน):** `DiscountController` store/update — type `fixed` ต้อง `value ≥ 1` (เดิม `min:0` สร้างโค้ดที่ไม่ลดอะไรเลยได้ เช่น `RGT1127BAD4` บน prod) · `set_room_price` ยังรับ 0 ได้ (ราคาห้อง 0 บาท/คืนมีความหมาย)
 - **Tests:** `DiscountTest` +6 (userless apply / โหมด B create / `PUT /bookings/{id}` / โควตารวม vs ต่อคนของ userless / fixed 0 store+update) — 4 เคส userless ยืนยันว่าได้ 500 เมื่อไม่มี migration
+
+## 🛏️ Extra bed cap — `max_extra_beds` ค่าเดียว + drop `extra_bed_enabled` (2026-12-01)
+
+- **ที่มา:** owner ขอ "extra bed limit ใน room type" — ตรวจแล้วมี `max_extra_beds` อยู่แล้วแต่มีช่องโหว่ 3 จุด · ⚠️ ก่อนหน้านี้วันเดียวกันได้ลอง "เตียงเสริม auto = guests − 2" แล้ว **rollback ทั้งหมด** (owner: frontend คำนวณเตียงเสริมจาก guests เองแล้ว — backend คงรับค่าจาก client) — ห้ามเสนอ auto-derive ซ้ำ
+- **มติ owner (01/12/26) — ห้าม re-litigate:**
+  1. `max_extra_beds` = **NOT NULL DEFAULT 0** · `0` = ไม่รองรับเตียงเสริม — schema เป็นแบบนี้อยู่แล้วตั้งแต่ `create_room_types` (DB ไม่มี null จริง) แต่โค้ด/doc ยังถือ "null = ไม่จำกัด" → ล้างออกหมด (`AddonPricing` param `int`, ถอด `!== null` ใน BookingController/RoomMoveController, Form Request ไม่รับ null)
+  2. **drop column `extra_bed_enabled`** (migration `2026_12_01_100000`) — flag ไม่เคยถูกตรวจที่ write path ใดและขัดกับ max ได้ · JSON คง key ไว้เป็น computed `max_extra_beds > 0` (`RoomType::extraBedEnabled()` Attribute — get คำนวณ · set = no-op ให้ seeder/test/payload เก่าที่ยังส่ง key ไม่พัง เพราะ `$guarded = []`) · `$attributes = ['max_extra_beds' => 0]` ให้ model ที่เพิ่ง create เห็น 0 ทันที
+- **ช่องโหว่ที่ปิด:**
+  - legacy int (`addons.extra_bed: N` / `extra_beds: N` หัวห้อง) **ไม่เคยถูกตรวจ cap** — ส่ง `extra_bed: 3` บน type max 0 ผ่านได้ · ตอนนี้ผ่าน cap เดียวกับ canonical map
+  - เปลี่ยน `room_type_id` บน draft PUT / batch แล้ว map เตียงเสริมเดิมถูกคงไว้โดยไม่ตรวจเพดาน type ใหม่ (เดิมตรวจเฉพาะ PUT โหมด 2 หลังจ่าย) → helper `AddonPricing::assertWithinExtraBedCap()` ใช้ทุกโหมดยกเว้น `checked_in` (เปลี่ยน type ไม่ได้ + ไม่ block การแก้ addon กลางพักของบิลเก่าที่ admin ลดเพดานทีหลัง)
+- **ข้อความ:** max 0 → "ห้องประเภทนี้ไม่รองรับเตียงเสริม" · เกิน → "จำนวนเตียงเสริมคืน {date} เกินขีดสุดของประเภทห้อง (สูงสุด N ต่อคืน)" (ข้อความเดียวกันทุก path ผ่าน helper เดียว)
+- **ไม่เกี่ยว:** `rooms.builtin_extra_beds` (เตียงที่ตั้งในห้องจริง) ไม่ใช่เพดาน — ใช้เรียงลำดับตอน assign (`BookingRoom` / `BookingPriority`) เท่านั้น · ไม่มี endpoint เขียน room type (`Store/UpdateRoomTypeRequest` ไม่ถูกใช้ — แก้ rule ให้ตรงไว้ก่อน)
+- **Tests:** `ExtraBedCapTest` ใหม่ 7 เคส (column dropped + default 0 / JSON computed / legacy int บน max 0 / canonical บน max 0 / legacy เกิน cap / draft PUT เปลี่ยน type / batch เปลี่ยน type) · fixture 8 เคสเดิม (`BookingTest` ×7, `BookingKuMemberPricingTest` ×1) ที่ส่ง legacy int บน type max 0 แล้วผ่านเพราะช่องโหว่ → เติม `max_extra_beds` · migration up/down ทดสอบบนสำเนา sqlite · full suite **1042 passed (4,484 assertions)** · patch note `docs/api_patches/2026-12-01-extra-bed-cap.md`

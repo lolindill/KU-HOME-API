@@ -878,13 +878,11 @@ class BookingController extends Controller
                         $existingAddon,
                         $targetMaxExtraBeds
                     );
-                    // 🛏️ tier-endpoints-v2: addon cap ในโหมด 2 ตรวจสอบ extra_beds_by_night รายคืน ≤ max_extra_beds tier ใหม่
-                    if ($postPayment && ! $isCheckedIn && $targetMaxExtraBeds !== null) {
-                        foreach ($extraBedsByNight as $night => $qty) {
-                            if ($qty > $targetMaxExtraBeds) {
-                                throw new \Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$targetMaxExtraBeds} ต่อคืน)", 422);
-                            }
-                        }
+                    // 🛏️ tier-endpoints-v2: map เดิมที่ถูกคงไว้ต้องไม่เกิน max_extra_beds ของ tier ปลายทาง
+                    //    (01/12/26) ขยายจากโหมด 2 อย่างเดียว → ทุกโหมดที่เปลี่ยน type ได้ (draft ด้วย)
+                    //    checked_in เปลี่ยน type ไม่ได้ — ข้ามเพื่อไม่ block การแก้ addon กลางพักของบิลเก่า
+                    if (! $isCheckedIn) {
+                        AddonPricing::assertWithinExtraBedCap($extraBedsByNight, $targetMaxExtraBeds);
                     }
                     [$earlyHours, $lateHours] = AddonPricing::resolveEarlyLate($addonInput, $existingAddon);
 
@@ -1295,12 +1293,15 @@ class BookingController extends Controller
                     $effectiveRoomRequest = $roomRequest;
                     $effectiveRoomRequest['check_in'] = $u['check_in'];
                     $effectiveRoomRequest['check_out'] = $u['check_out'];
+                    $batchMaxExtraBeds = RoomType::findOrFail($u['type_id'])->max_extra_beds;
                     $extraBedsByNight = AddonPricing::resolveExtraBedsByNight(
                         $effectiveRoomRequest,
                         $addonInput,
                         $existingAddon,
-                        RoomType::findOrFail($u['type_id'])->max_extra_beds
+                        $batchMaxExtraBeds
                     );
+                    // 🛏️ (01/12/26) map เดิมที่ถูกคงไว้ต้องไม่เกินเพดานของ type ปลายทาง (เปลี่ยน type ใน batch)
+                    AddonPricing::assertWithinExtraBedCap($extraBedsByNight, $batchMaxExtraBeds);
                     [$earlyHours, $lateHours] = AddonPricing::resolveEarlyLate($addonInput, $existingAddon);
 
                     $addonData = [

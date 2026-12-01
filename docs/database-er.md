@@ -55,8 +55,7 @@ erDiagram
         string name_th
         string description "nullable"
         integer max_guests
-        boolean extra_bed_enabled "default: false"
-        integer max_extra_beds "default: 0"
+        integer max_extra_beds "NOT NULL default 0 (0 = no extra beds; extra_bed_enabled dropped 2026-12-01 - computed max>0)"
         integer extra_bed_price "default: 0"
         timestamp created_at
         timestamp updated_at
