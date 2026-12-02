@@ -71,7 +71,7 @@ class SuppliesReportDataTest extends TestCase
         $m3->created_at = Carbon::parse('2026-10-03 14:00:00');
         $m3->saveQuietly();
 
-        $reportData = new SuppliesReportData();
+        $reportData = new SuppliesReportData;
         $filters = [
             'date_from' => '2026-10-01',
             'date_to' => '2026-10-05',
@@ -80,6 +80,10 @@ class SuppliesReportDataTest extends TestCase
         $rows = iterator_to_array($reportData->rows($filters));
 
         $this->assertCount(2, $rows);
+
+        // เรียงลำดับตาม item_code: SKU-TOWEL-01 < SKU-WATER-01
+        $this->assertSame('SKU-TOWEL-01', $rows[0]['item_code']);
+        $this->assertSame('SKU-WATER-01', $rows[1]['item_code']);
 
         // ตรวจสอบ stock1 (น้ำดื่ม)
         $waterRow = collect($rows)->firstWhere('item_code', 'SKU-WATER-01');
@@ -92,14 +96,6 @@ class SuppliesReportDataTest extends TestCase
         $this->assertSame(80, $waterRow['received']);
         $this->assertSame(30, $waterRow['issued']);
         $this->assertSame(150, $waterRow['remaining']);
-        $this->assertSame(50, $waterRow['reorder_point']);
-        $this->assertSame(500, $waterRow['max_stock']);
-        $this->assertSame('ปกติ', $waterRow['status']); // quantity 150 > 50 -> ok -> ปกติ
-
-        // ตรวจสอบ stock2 (ผ้าเช็ดตัว: quantity 10 <= reorder_point 20 -> low -> สั่งซื้อ)
-        $towelRow = collect($rows)->firstWhere('item_code', 'SKU-TOWEL-01');
-        $this->assertNotNull($towelRow);
-        $this->assertSame('สั่งซื้อ', $towelRow['status']);
 
         // Summary
         $summary = $reportData->summary($filters);
@@ -134,7 +130,7 @@ class SuppliesReportDataTest extends TestCase
         $this->assertNotEmpty($content);
         $this->assertStringStartsWith('PK', $content);
 
-        $tempFile = tempnam(sys_get_temp_dir(), 'supplies_test_') . '.xlsx';
+        $tempFile = tempnam(sys_get_temp_dir(), 'supplies_test_').'.xlsx';
         file_put_contents($tempFile, $content);
 
         try {

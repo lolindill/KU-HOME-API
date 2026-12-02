@@ -85,28 +85,6 @@
             "label_th": "คงเหลือ",
             "type": "integer",
             "nullable": true
-        },
-        {
-            "key": "reorder_point",
-            "label_th": "จุดสั่งซื้อ",
-            "type": "integer",
-            "nullable": true
-        },
-        {
-            "key": "max_stock",
-            "label_th": "สต็อกสูงสุด",
-            "type": "integer",
-            "nullable": true
-        },
-        {
-            "key": "status",
-            "label_th": "สเตตัส",
-            "type": "enum",
-            "options": [
-                "ปกติ",
-                "สั่งซื้อ"
-            ],
-            "nullable": true
         }
     ],
     "sample_data": [
@@ -118,10 +96,7 @@
             "carried_over": 300,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": "ปกติ"
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -131,10 +106,7 @@
             "carried_over": 500,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": "สั้งซื้อ"
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -144,10 +116,7 @@
             "carried_over": 300,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -157,10 +126,7 @@
             "carried_over": 300,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -170,10 +136,7 @@
             "carried_over": 360,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -183,10 +146,7 @@
             "carried_over": 400,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -196,10 +156,7 @@
             "carried_over": 400,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         },
         {
             "item_code": "xxxx",
@@ -209,15 +166,11 @@
             "carried_over": 360,
             "received": null,
             "issued": null,
-            "remaining": null,
-            "reorder_point": null,
-            "max_stock": null,
-            "status": null
+            "remaining": null
         }
     ],
     "notes": [
-        "สีบอกสถานะในชีต: เขียว=ปกติ แดง=ใกล้หมด ส้ม=ใกล้จะซื้อ — ใช้ field status คู่กับ reorder_point แทนสี",
-        "ชีตต้นทางสะกด \"สั้งซื้อ\" (Typo) — normalize เป็น \"สั่งซื้อ\"",
+        "คอลัมน์ จุดสั่งซื้อ/สต็อกสูงสุด/สเตตัส ถูกตัดออกจากรายงาน (2026-12-02) — ยังเก็บ reorder_point/max_stock/status ที่ StockInventory เพื่อใช้ภายในระบบ",
         "ตัวอย่างยังไม่กรอก รับเข้า/เบิกจ่าย/คงเหลือ และแถว Grand Total เป็น 0 ทั้งแถว"
     ]
 }
