@@ -52,6 +52,7 @@ The collection is pre-configured with **Sanctum Bearer Token** authentication.
 - **User (Member):** `user@kuhome.com` / `password123`
 - **Guest:** `guest@kuhome.com` / `password123`
 - **Housekeeping (Local / Dev):** `housekeeping@kuhome.com` / `password123` *(Seeded via `UserSeeder`)*
+- **Housekeeping Head 🪪 (Local / Dev):** `housekeeping_head@kuhome.com` / `password123` *(02/12/26 — Seeded via `UserSeeder`; ตรวจรับ/ตีกลับ + assign งาน)*
 - **Housekeeping (Production / Staging):** `maid@kuhome.com` / `password123` *(Configured in `KU_HOME_Production.postman_environment.json`)*
 
 ### Slip Upload Asset
@@ -64,6 +65,7 @@ The collection is pre-configured with **Sanctum Bearer Token** authentication.
 | `{{admin_token}}` | Bearer token for `admin@kuhome.com` |
 | `{{user_token}}` | Bearer token for `user@kuhome.com` |
 | `{{housekeeping_token}}` | Bearer token for `housekeeping@kuhome.com` (or `maid@kuhome.com`) |
+| `{{housekeeping_head_token}}` 🪪 | Bearer token for `housekeeping_head@kuhome.com` — verify/reject/assign งานแม่บ้าน |
 | `{{guest_token}}` | Dedicated token for `guest@kuhome.com` used in isolated reject flow |
 | `{{registered_user_token}}` | Token captured from registration test in Folder 01 |
 | `{{room_id}}` / `{{room_id_2}}` | Primary and secondary physical room UUIDs captured from room listings |

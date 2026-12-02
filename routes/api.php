@@ -249,13 +249,21 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::put('/discounts/{id}', [DiscountController::class, 'update'])->where('id', '[0-9a-f\-]{36}');
         Route::patch('/discounts/{id}/toggle', [DiscountController::class, 'toggleActive'])->where('id', '[0-9a-f\-]{36}');
 
-        // 🧹 Dashboard / Housekeeping — Admin endpoints (Fix S-B4)
+        // 🧹 Dashboard / Housekeeping — สร้างงาน (admin เท่านั้น — Fix S-B4)
+        //    🪪 (02/12/26, housekeeping-head-verify): GET listTasks + PUT assign ถูกยกออกไปกลุ่ม
+        //    role:admin,housekeeping_head ด้านล่าง — POST สร้างงานยังคง admin ล้วน ตามมติ owner
         Route::prefix('dashboard')->group(function () {
-            Route::get('/tasks', [DashboardController::class, 'listTasks']);
             Route::post('/tasks', [DashboardController::class, 'createTask']);
-            Route::put('/tasks/{id}/assign', [DashboardController::class, 'assignTask'])
-                ->where('id', '[0-9a-f\-]{36}');
         });
+    });
+
+    // 🧹 Dashboard / Housekeeping — ดูรายการงานทั้งหมด + assign (admin + หัวหน้าแม่บ้าน)
+    //    🪪 (02/12/26, housekeeping-head-verify) — ยกมาจากกลุ่ม role:admin เดิม (URL คงเดิม)
+    //    head assign ได้ + re-assign งานโดนตีกลับ (rejected → accepted) ได้ผ่านทางนี้เช่นกัน
+    Route::middleware('role:admin,housekeeping_head')->prefix('dashboard')->group(function () {
+        Route::get('/tasks', [DashboardController::class, 'listTasks']);
+        Route::put('/tasks/{id}/assign', [DashboardController::class, 'assignTask'])
+            ->where('id', '[0-9a-f\-]{36}');
     });
 
     // ============================================
@@ -370,16 +378,17 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::get('/manager/export', [ReportController::class, 'manager'])->middleware('throttle:10,1');
     });
 
-    // 📊 Reports — 2 ใบแม่บ้าน (admin+staff+housekeeping)
-    Route::middleware('role:admin,staff,housekeeping')->prefix('reports')->group(function () {
+    // 📊 Reports — 2 ใบแม่บ้าน (admin+staff+housekeeping+housekeeping_head)
+    Route::middleware('role:admin,staff,housekeeping,housekeeping_head')->prefix('reports')->group(function () {
         Route::get('/housekeeping/export', [ReportController::class, 'housekeeping'])->middleware('throttle:10,1');
         Route::get('/housekeeping-v2/export', [ReportController::class, 'housekeepingV2'])->middleware('throttle:10,1');
     });
 
-    // 🧹 Dashboard / Housekeeping — Shared endpoints (admin OR housekeeping)
-    //    CheckRole middleware: 'role:admin,housekeeping' = OR semantics (เข้าได้ทั้งสอง role)
+    // 🧹 Dashboard / Housekeeping — Shared endpoints (admin OR housekeeping OR housekeeping_head)
+    //    CheckRole middleware: 'role:a,b,c' = OR semantics (เข้าได้ทุก role ใน list)
     //    อยู่ใต้ prefix('v1') + auth:sanctum อยู่แล้ว จึงใช้ prefix('dashboard') ต่อ
-    Route::middleware('role:admin,housekeeping')->prefix('dashboard')->group(function () {
+    //    🪪 (02/12/26) PATCH status รับเฉพาะ in_progress|pending_verification — done ผ่าน verify เท่านั้น
+    Route::middleware('role:admin,housekeeping,housekeeping_head')->prefix('dashboard')->group(function () {
         Route::get('/tasks/unassigned', [DashboardController::class, 'unassignedTasks']);
         Route::post('/tasks/{id}/accept', [DashboardController::class, 'acceptTask'])
             ->where('id', '[0-9a-f\-]{36}');
@@ -392,10 +401,21 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
             ->where('id', '[0-9a-f\-]{36}');
     });
 
+    // 🧹 ตรวจรับ/ตีกลับงานแม่บ้าน (02/12/26, housekeeping-head-verify)
+    //    pending_verification → done (verify) / rejected (reject + verification_note)
+    //    ตรวจได้โดย: หัวหน้าแม่บ้าน + admin + staff (มติ owner) — แม่บ้านทั่วไป 403
+    //    verify ผ่าน → hook ห้อง → available ยิงที่นี่เท่านั้น (ย้ายจาก PATCH status เดิม)
+    Route::middleware('role:admin,staff,housekeeping_head')->prefix('dashboard')->group(function () {
+        Route::post('/tasks/{id}/verify', [DashboardController::class, 'verifyTask'])
+            ->where('id', '[0-9a-f\-]{36}');
+        Route::post('/tasks/{id}/reject', [DashboardController::class, 'rejectTask'])
+            ->where('id', '[0-9a-f\-]{36}');
+    });
+
     // 📦 Stock Inventories (REQ-051/052)
-    //    - อ่าน: admin, staff, housekeeping
-    //    - เขียน: admin, staff เท่านั้น (housekeeping 403)
-    Route::middleware('role:admin,staff,housekeeping')->group(function () {
+    //    - อ่าน: admin, staff, housekeeping + housekeeping_head (02/12/26 — สิทธิ์เทียบเท่าแม่บ้าน)
+    //    - เขียน: admin, staff เท่านั้น (housekeeping / housekeeping_head 403)
+    Route::middleware('role:admin,staff,housekeeping,housekeeping_head')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);
         Route::get('/stock/{id}', [StockController::class, 'show'])->where('id', '[0-9a-f\-]{36}');
         Route::get('/stock/{id}/movements', [StockController::class, 'movements'])->where('id', '[0-9a-f\-]{36}');

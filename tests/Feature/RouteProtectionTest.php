@@ -194,6 +194,75 @@ class RouteProtectionTest extends TestCase
     }
 
     // ============================================
+    // 🪪 (02/12/26, housekeeping-head-verify): role housekeeping_head
+    //    = สิทธิ์ระดับ admin ใน dashboard (list/assign/verify) แต่ create task ไม่ได้
+    // ============================================
+
+    public function test_head_can_list_all_tasks(): void
+    {
+        $this->actingAsHousekeepingHead();
+        $response = $this->getJson('/api/v1/dashboard/tasks');
+        $response->assertStatus(200);
+    }
+
+    public function test_head_can_access_unassigned_tasks(): void
+    {
+        $this->actingAsHousekeepingHead();
+        $response = $this->getJson('/api/v1/dashboard/tasks/unassigned');
+        $response->assertStatus(200);
+    }
+
+    public function test_head_passes_role_gate_on_assign(): void
+    {
+        $this->actingAsHousekeepingHead();
+        // task uuid สุ่ม → 404 (ผ่าน role gate แล้ว) — ต่างจาก housekeeping ที่โดน 403 ก่อน
+        // (assigned_to ต้องเป็น user จริง — AssignTaskRequest มี exists rule ตรวจก่อน controller)
+        $response = $this->putJson('/api/v1/dashboard/tasks/'.Str::uuid().'/assign', [
+            'assigned_to' => User::factory()->create(['role' => 'housekeeping'])->id,
+        ]);
+        $response->assertStatus(404);
+    }
+
+    public function test_head_passes_role_gate_on_verify(): void
+    {
+        $this->actingAsHousekeepingHead();
+        // uuid สุ่ม → 404 (ผ่าน role gate) — verify route = role:admin,staff,housekeeping_head
+        $response = $this->postJson('/api/v1/dashboard/tasks/'.Str::uuid().'/verify');
+        $response->assertStatus(404);
+    }
+
+    public function test_housekeeper_cannot_verify_task(): void
+    {
+        $this->actingAsHousekeeping();
+        $response = $this->postJson('/api/v1/dashboard/tasks/'.Str::uuid().'/verify');
+        $response->assertStatus(403);
+    }
+
+    public function test_head_cannot_create_task(): void
+    {
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson('/api/v1/dashboard/tasks', [
+            'room_id' => Str::uuid(),
+            'task_type' => 'daily',
+        ]);
+        // 403 จาก role:admin ที่ route — สร้างงานยังเป็น admin ล้วน (มติ owner)
+        $response->assertStatus(403);
+    }
+
+    public function test_head_cannot_write_stock(): void
+    {
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson('/api/v1/stock', [
+            'item_code' => 'X1',
+            'item_name' => 'test',
+            'unit' => 'pcs',
+            'quantity' => 1,
+        ]);
+        // stock write = admin,staff เท่านั้น — head เทียบเท่าแม่บ้าน (อ่านได้เขียนไม่ได้)
+        $response->assertStatus(403);
+    }
+
+    // ============================================
     // ✅ Admin can access admin routes
     // ============================================
 

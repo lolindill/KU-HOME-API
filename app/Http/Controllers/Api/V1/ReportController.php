@@ -50,8 +50,8 @@ class ReportController extends Controller
         'occupancy' => [OccupancyReportData::class, []],
         'breakfast' => [BreakfastReportData::class, []],
         'erp-transfer' => [ErpTransferReportData::class, []],
-        'housekeeping' => [HousekeepingReportData::class, ['housekeeping']],
-        'housekeeping-v2' => [HousekeepingReportV2Data::class, ['housekeeping']],
+        'housekeeping' => [HousekeepingReportData::class, ['housekeeping', 'housekeeping_head']], // 🪪 (02/12/26) + หัวหน้าแม่บ้าน
+        'housekeeping-v2' => [HousekeepingReportV2Data::class, ['housekeeping', 'housekeeping_head']],
         'room-status' => [RoomStatusReportData::class, []],
         'extra-bed' => [ExtraBedReportData::class, []],
         'supplies' => [SuppliesReportData::class, []],

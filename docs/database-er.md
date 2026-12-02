@@ -365,7 +365,7 @@ erDiagram
 | `rooms.status` | `available`, `occupied`, `checkout_makeup`, `dirty`, `prep_checkin`, `maintenance`, `reserved_closed` |
 | `payments.status` | `pending`, `completed`, `failed` (❄️ frozen) |
 | `booking_confirmations.status` | `pending`, `verified`, `rejected` |
-| `housekeeping_tasks.status` | `pending`, `in_progress`, `done` |
+| `housekeeping_tasks.status` | `unassigned`, `accepted`, `in_progress`, `pending_verification`, `rejected`, `done` 🪪 (02/12/26 — เดิม doc เคยจด `pending,in_progress,done` ซึ่ง stale มานาน; machine จริงดู `HousekeepingTask::transitionStatus()`) |
 | `housekeeping_inventories.condition` | `good`, `damaged`, `missing` |
 | `bookings.source` | `online`, `admin`, `line` |
-| `users.role` | `user`, `guest`, `ku_member`, `staff`, `admin`, `housekeeping`, `system` |
+| `users.role` | `user`, `guest`, `ku_member`, `staff`, `admin`, `housekeeping`, `housekeeping_head` 🪪 (02/12/26), `system` |

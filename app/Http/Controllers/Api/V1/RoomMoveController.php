@@ -178,7 +178,7 @@ class RoomMoveController extends Controller
             if ($isInStay) {
                 $oldRoom->transitionStatusTo('dirty', $user->id);
                 $activeExists = HousekeepingTask::where('room_id', $oldRoom->id)
-                    ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                    ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                     ->exists();
 
                 if (! $activeExists) {
@@ -196,7 +196,7 @@ class RoomMoveController extends Controller
                 //    "call housekeeping task first") · ห้อง available/prep_checkin ไม่ต้อง
                 if ($newRoom->status === 'dirty') {
                     $newRoomTaskExists = HousekeepingTask::where('room_id', $newRoom->id)
-                        ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                        ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                         ->exists();
                     if (! $newRoomTaskExists) {
                         $newRoomTask = HousekeepingTask::create([

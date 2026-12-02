@@ -16,15 +16,18 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * 🧹 Phase A (15/07/26) — Housekeeping Task integration tests
+ * 🧹 Phase A (15/07/26) — Housekeeping Task integration tests · 🪪 verification 2026-12-02
  *
  *    Coverage:
- *      - State machine: unassigned → accepted → in_progress → done (+ done→* throw)
+ *      - State machine: unassigned → accepted → in_progress → pending_verification → done
+ *        (+ done→* throw · done ต้องผ่าน pending_verification เท่านั้น)
  *      - Role gating: housekeeper accept ได้, user ทั่วไป 403
- *      - Admin assign skip accepted
- *      - Duplicate prevention (S-B2)
+ *      - Admin/head assign skip accepted
+ *      - Duplicate prevention (S-B2 — ครอบ pending_verification/rejected ผ่าน ACTIVE_STATUSES)
  *      - checkout_then_in detection
- *      - done → room → available
+ *      - 🪪 verify/reject: head+staff+admin ตรวจได้ · housekeeper 403 · reject บังคับ note
+ *      - 🪪 งาน rejected → แม่บ้านรับกลับเอง → แก้ → ส่งตรวจซ้ำ (เคลียร์ผลตรวจเก่า)
+ *      - verify ผ่าน → room → available (hook ย้ายมาจาก PATCH status เดิม)
  *      - DailyRoomMaintenance pre_checkin trigger (S-B1, D2)
  */
 class HousekeepingTaskTest extends TestCase
@@ -88,10 +91,14 @@ class HousekeepingTaskTest extends TestCase
         $task->transitionStatus('in_progress');
         $this->assertEquals('in_progress', $task->fresh()->status);
 
-        // done
+        // 🪪 แม่บ้านกดเสร็จ → รอตรวจ (completed_at เริ่มจับที่จุดนี้ ไม่ใช่ตอน done)
+        $task->transitionStatus('pending_verification');
+        $this->assertEquals('pending_verification', $task->fresh()->status);
+        $this->assertNotNull($task->fresh()->completed_at);
+
+        // 🪪 ตรวจผ่าน → done (model-level — API path ทดสอบแยกใน verify suite)
         $task->transitionStatus('done');
         $this->assertEquals('done', $task->fresh()->status);
-        $this->assertNotNull($task->fresh()->completed_at);
     }
 
     public function test_done_is_terminal_cannot_transition_back(): void
@@ -100,6 +107,7 @@ class HousekeepingTaskTest extends TestCase
         $task = $this->makeTask($room, 'unassigned');
         $task->transitionStatus('accepted');
         $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
         $task->transitionStatus('done');
 
         $this->expectException(\Exception::class);
@@ -113,6 +121,18 @@ class HousekeepingTaskTest extends TestCase
 
         $this->expectException(\Exception::class);
         $task->transitionStatus('done'); // ❌ ข้าม accepted/in_progress
+    }
+
+    public function test_done_requires_pending_verification(): void
+    {
+        // 🪪 (02/12/26) done ต้องผ่าน pending_verification เท่านั้น — in_progress → done หมดสิทธิ์
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted');
+        $task->transitionStatus('in_progress');
+
+        $this->expectException(\Exception::class);
+        $task->transitionStatus('done');
     }
 
     // ============================================
@@ -153,9 +173,59 @@ class HousekeepingTaskTest extends TestCase
         $response->assertStatus(403);
     }
 
-    public function test_update_status_done_makes_room_available(): void
+    public function test_verify_makes_room_available(): void
     {
-        // room ใน checkout_makeup → task done → room available
+        // 🪪 room ใน checkout_makeup → แม่บ้านส่งตรวจ (ห้องยังไม่ว่าง) → staff ตรวจผ่าน → room available
+        $hk = $this->createHousekeeping();
+        $staff = User::factory()->create(['role' => 'staff']);
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted', $hk->id);
+        $task->transitionStatus('in_progress');
+
+        $this->actingAs($hk, 'sanctum');
+        $submit = $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
+            'status' => 'pending_verification',
+        ]);
+
+        $submit->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'pending_verification');
+        $this->assertEquals('checkout_makeup', $room->fresh()->status); // ยังไม่กลับ available
+        $this->assertNotNull(HousekeepingTask::find($task->id)->completed_at);
+
+        $this->actingAs($staff, 'sanctum');
+        $verify = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify");
+
+        $verify->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'done')
+            ->assertJsonPath('new_room_status', 'available');
+        $this->assertEquals('available', $room->fresh()->status);
+        $this->assertEquals($staff->id, HousekeepingTask::find($task->id)->verified_by);
+        $this->assertNotNull(HousekeepingTask::find($task->id)->verified_at);
+    }
+
+    public function test_verify_on_occupied_room_keeps_room_occupied(): void
+    {
+        // 🏨 M6 (🪪 ย้ายมา verify): งานบนห้อง occupied ตรวจผ่านแล้วต้องไม่เปลี่ยนห้องเป็น available
+        $hk = $this->createHousekeeping();
+        $head = $this->createHousekeepingHead();
+        $room = $this->makeRoom('occupied');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted', $hk->id);
+        $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
+
+        $this->actingAs($head, 'sanctum');
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('new_room_status', 'occupied');
+        $this->assertEquals('occupied', $room->fresh()->status);
+    }
+
+    public function test_patch_done_is_rejected_by_validation(): void
+    {
+        // 🪪 "done" ถูกถอดจาก PATCH status ทุก role — ปิด bypass ต้องผ่าน POST .../verify เสมอ
         $hk = $this->createHousekeeping();
         $room = $this->makeRoom('checkout_makeup');
         $task = $this->makeTask($room, 'unassigned');
@@ -167,28 +237,8 @@ class HousekeepingTaskTest extends TestCase
             'status' => 'done',
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('new_room_status', 'available');
-        $this->assertEquals('available', $room->fresh()->status);
-    }
-
-    public function test_update_status_done_on_occupied_room_keeps_room_occupied(): void
-    {
-        // 🏨 M6: task done บนห้อง occupied ต้องไม่เปลี่ยนสถานะเป็น available
-        $hk = $this->createHousekeeping();
-        $room = $this->makeRoom('occupied');
-        $task = $this->makeTask($room, 'unassigned');
-        $task->transitionStatus('accepted', $hk->id);
-        $task->transitionStatus('in_progress');
-
-        $this->actingAs($hk, 'sanctum');
-        $response = $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
-            'status' => 'done',
-        ]);
-
-        $response->assertStatus(200)
-            ->assertJsonPath('new_room_status', 'occupied');
-        $this->assertEquals('occupied', $room->fresh()->status);
+        $response->assertStatus(422);
+        $this->assertEquals('in_progress', $task->fresh()->status);
     }
 
     public function test_housekeeper_cannot_update_status_of_other_housekeeper_task(): void
@@ -203,7 +253,7 @@ class HousekeepingTaskTest extends TestCase
 
         $this->actingAs($hkB, 'sanctum');
         $response = $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
-            'status' => 'done',
+            'status' => 'pending_verification',
         ]);
 
         $response->assertStatus(403);
@@ -231,6 +281,7 @@ class HousekeepingTaskTest extends TestCase
         $task = $this->makeTask($room, 'unassigned');
         $task->transitionStatus('accepted', $hk->id);
         $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
         $task->transitionStatus('done');
 
         $this->actingAs($hk, 'sanctum');
@@ -293,6 +344,73 @@ class HousekeepingTaskTest extends TestCase
     }
 
     // ============================================
+    // 🪪 Head endpoints — listTasks / assignTask (head ผ่าน) · createTask (head โดน 403)
+    // ============================================
+
+    public function test_head_can_list_tasks(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $this->makeTask($room, 'unassigned');
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->getJson('/api/v1/dashboard/tasks');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('total_tasks', 1);
+    }
+
+    public function test_head_can_assign_task(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $hk = $this->createHousekeeping();
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->putJson("/api/v1/dashboard/tasks/{$task->id}/assign", [
+            'assigned_to' => $hk->id,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'accepted')
+            ->assertJsonPath('task.assigned_to', $hk->id);
+    }
+
+    public function test_head_can_reassign_rejected_task(): void
+    {
+        // 🪪 head re-assign งานโดนตีกลับให้แม่บ้านคนอื่นได้ (rejected → accepted)
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted');
+        $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
+        $task->transitionStatus('rejected');
+
+        $newHk = $this->createHousekeeping();
+        $this->actingAsHousekeepingHead();
+        $response = $this->putJson("/api/v1/dashboard/tasks/{$task->id}/assign", [
+            'assigned_to' => $newHk->id,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'accepted')
+            ->assertJsonPath('task.assigned_to', $newHk->id);
+    }
+
+    public function test_head_cannot_create_task(): void
+    {
+        // สร้างงาน = admin ล้วน (มติ owner — head ได้แค่ list/assign/verify)
+        $room = $this->makeRoom('available');
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson('/api/v1/dashboard/tasks', [
+            'room_id' => $room->id,
+            'task_type' => 'daily',
+        ]);
+
+        $response->assertStatus(403);
+    }
+
+    // ============================================
     // 🛡️ Duplicate prevention (S-B2)
     // ============================================
 
@@ -308,6 +426,29 @@ class HousekeepingTaskTest extends TestCase
         ]);
 
         $response->assertStatus(422);
+    }
+
+    public function test_create_task_rejects_while_pending_verification_or_rejected(): void
+    {
+        // 🪪 (02/12/26) งานรอตรวจ / โดนตีกลับ ยังกิน slot ของห้อง — ACTIVE_STATUSES ครอบ
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted');
+        $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
+
+        $this->actingAsAdmin();
+        $this->postJson('/api/v1/dashboard/tasks', [
+            'room_id' => $room->id,
+            'task_type' => 'daily',
+        ])->assertStatus(422);
+
+        // ตีกลับแล้วยังไม่ปิด — ยัง block อยู่
+        $task->transitionStatus('rejected');
+        $this->postJson('/api/v1/dashboard/tasks', [
+            'room_id' => $room->id,
+            'task_type' => 'daily',
+        ])->assertStatus(422);
     }
 
     public function test_unassigned_tasks_only_returns_unassigned(): void
@@ -433,6 +574,181 @@ class HousekeepingTaskTest extends TestCase
         $this->assertEquals('checkout_then_in', $task->fresh()->task_type);
 
         Carbon::setTestNow();
+    }
+
+    // ============================================
+    // 🪪 Verification — verify / reject / rework (2026-12-02, housekeeping-head-verify)
+    // ============================================
+
+    /** ย่อ flow: unassigned → accepted → in_progress → pending_verification */
+    private function submitTask(HousekeepingTask $task, ?User $hk = null): User
+    {
+        $hk = $hk ?? $this->createHousekeeping();
+        $task->transitionStatus('accepted', $hk->id);
+        $task->transitionStatus('in_progress');
+        $task->transitionStatus('pending_verification');
+
+        return $hk;
+    }
+
+    public function test_admin_can_verify_task(): void
+    {
+        $room = $this->makeRoom('dirty');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task);
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin, 'sanctum');
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'done');
+        $this->assertEquals('available', $room->fresh()->status);
+        $this->assertEquals($admin->id, $task->fresh()->verified_by);
+    }
+
+    public function test_housekeeper_cannot_verify_task(): void
+    {
+        // แม่บ้านทั่วไปตรวจงาน (แม้งานตัวเอง) ไม่ได้ — ตรวจได้เฉพาะ head+admin+staff
+        $hk = $this->createHousekeeping();
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task, $hk);
+
+        $this->actingAs($hk, 'sanctum');
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify");
+
+        $response->assertStatus(403);
+        $this->assertEquals('pending_verification', $task->fresh()->status);
+    }
+
+    public function test_verify_rejects_task_not_in_pending_verification(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $task->transitionStatus('accepted');
+        $task->transitionStatus('in_progress'); // ยังไม่ส่งตรวจ
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify");
+
+        $response->assertStatus(422);
+        $this->assertEquals('in_progress', $task->fresh()->status);
+    }
+
+    public function test_reject_requires_verification_note(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task);
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/reject", []);
+
+        $response->assertStatus(422); // validation — verification_note required
+        $this->assertEquals('pending_verification', $task->fresh()->status);
+    }
+
+    public function test_head_can_reject_task_with_note(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task);
+
+        $this->actingAsHousekeepingHead();
+        $response = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/reject", [
+            'verification_note' => 'ห้องน้ำยังไม่สะอาด กรุณาทำซ้ำ',
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'rejected')
+            ->assertJsonPath('task.verification_note', 'ห้องน้ำยังไม่สะอาด กรุณาทำซ้ำ');
+        // ห้องยังไม่กลับ available — งานยังไม่จบจริง
+        $this->assertEquals('checkout_makeup', $room->fresh()->status);
+    }
+
+    public function test_rejected_task_can_be_reclaimed_and_resubmitted(): void
+    {
+        // loop เต็ม: ส่งตรวจ → โดนตีกลับ → แม่บ้านรับกลับเอง → ทำใหม่ → ส่งซ้ำ → ตรวจผ่าน
+        $hk = $this->createHousekeeping();
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task, $hk);
+
+        $this->actingAsHousekeepingHead();
+        $this->postJson("/api/v1/dashboard/tasks/{$task->id}/reject", [
+            'verification_note' => 'ผ้ายังไม่เปลี่ยน',
+        ])->assertStatus(200);
+
+        // แม่บ้านรับงานกลับเอง (rejected → accepted ผ่าน endpoint accept เดิม)
+        $this->actingAs($hk, 'sanctum');
+        $reclaim = $this->postJson("/api/v1/dashboard/tasks/{$task->id}/accept");
+        $reclaim->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'accepted');
+
+        // ทำใหม่ → ส่งตรวจซ้ำ
+        $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
+            'status' => 'in_progress',
+        ])->assertStatus(200);
+        $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
+            'status' => 'pending_verification',
+        ])->assertStatus(200);
+
+        // หัวหน้าตรวจผ่านรอบสอง
+        $this->actingAsHousekeepingHead();
+        $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify")
+            ->assertStatus(200)
+            ->assertJsonPath('task.task_status', 'done');
+
+        $this->assertEquals('done', $task->fresh()->status);
+        $this->assertEquals('available', $room->fresh()->status);
+    }
+
+    public function test_resubmission_clears_previous_verification(): void
+    {
+        // โดนตีกลับ → ส่งใหม่: ผลตรวจเก่า (note) ต้องเคลียร์ — งานใหม่ต้องว่างจากผลตรวจเดิม
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $hk = $this->submitTask($task);
+
+        $this->actingAsHousekeepingHead();
+        $this->postJson("/api/v1/dashboard/tasks/{$task->id}/reject", [
+            'verification_note' => 'พื้นยังเปียก',
+        ])->assertStatus(200);
+        $this->assertEquals('พื้นยังเปียก', $task->fresh()->verification_note);
+
+        // แม่บ้านเจ้าของงานรับกลับ + ส่งซ้ำ
+        $this->actingAs($hk, 'sanctum');
+        $this->postJson("/api/v1/dashboard/tasks/{$task->id}/accept")->assertStatus(200);
+        $this->patchJson("/api/v1/dashboard/tasks/{$task->id}/status", [
+            'status' => 'pending_verification',
+        ])->assertStatus(200);
+
+        $fresh = $task->fresh();
+        $this->assertNull($fresh->verification_note);
+        $this->assertNull($fresh->verified_by);
+        $this->assertNull($fresh->verified_at);
+    }
+
+    public function test_verify_writes_audit_log_with_verifier_role(): void
+    {
+        $room = $this->makeRoom('checkout_makeup');
+        $task = $this->makeTask($room, 'unassigned');
+        $this->submitTask($task);
+        $head = $this->createHousekeepingHead();
+
+        $this->actingAs($head, 'sanctum');
+        $this->postJson("/api/v1/dashboard/tasks/{$task->id}/verify")->assertStatus(200);
+
+        $log = StatusChangeLog::where('entity_type', 'housekeeping_task')
+            ->where('entity_id', $task->id)
+            ->where('to_status', 'done')
+            ->first();
+
+        $this->assertNotNull($log);
+        $this->assertEquals('pending_verification', $log->from_status);
+        $this->assertEquals('housekeeping_head', $log->role);
+        $this->assertEquals($head->id, $log->causer_id);
     }
 
     public function test_transition_status_writes_status_change_log(): void
