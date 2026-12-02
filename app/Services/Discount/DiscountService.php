@@ -118,7 +118,11 @@ class DiscountService
      */
     public function isEligible(Discount $d, BookingRoom $br): bool
     {
-        $targetingOk = $d->room_type_ids === null || in_array($br->room_type_id, $d->room_type_ids);
+        // 🎟️ (02/12/26) แบบ B — ประเภทห้องต้องอยู่ใน map (room_type_ids ถูก derive จาก map อยู่แล้ว
+        //    เช็คจาก map ตรง ๆ เพื่อกัน row ที่ข้อมูลสองคอลัมน์ไม่ตรงกัน)
+        $targetingOk = $d->room_type_values !== null
+            ? $d->valueFor($br->room_type_id) !== null
+            : ($d->room_type_ids === null || in_array($br->room_type_id, $d->room_type_ids));
 
         $checkIn = Carbon::parse($br->check_in);
         $checkOut = Carbon::parse($br->check_out);
@@ -138,23 +142,31 @@ class DiscountService
      *
      * 🌙 (22/10/26, srs-v2-gap-closure ticket 08 edge 2): set_room_price ชนะเด็ดขาดข้ามสูตร
      *    รายเดือน — net = set_price × x ตรง ๆ (แต่ไม่ขยับราคาขึ้นเกินยอดค่าห้องเดิม)
+     *
+     * 🎟️ (02/12/26) $roomTypeId = ประเภทห้องของ booking_room — โค้ดแบบ B (`room_type_values`)
+     *    ใช้ค่าของประเภทนั้นผ่าน Discount::valueFor() · ไม่มีค่าสำหรับประเภทนี้ = ไม่ลด
      */
-    public function computeForRoom(Discount $d, int $rate, int $nights, ?int $roomBase = null): int
+    public function computeForRoom(Discount $d, int $rate, int $nights, ?int $roomBase = null, ?string $roomTypeId = null): int
     {
         $roomBase ??= $rate * $nights;
+        $value = $d->valueFor($roomTypeId);
+
+        if ($value === null) {
+            return 0;
+        }
 
         if ($d->type === 'percent') {
-            $amt = intdiv($roomBase * $d->value, 100);
+            $amt = intdiv($roomBase * $value, 100);
 
             return min($amt, $roomBase);
         }
 
         if ($d->type === 'fixed') {
-            return min($d->value, $roomBase);
+            return min($value, $roomBase);
         }
 
         if ($d->type === 'set_room_price') {
-            return max($roomBase - min($d->value * $nights, $roomBase), 0);
+            return max($roomBase - min($value * $nights, $roomBase), 0);
         }
 
         return 0;
@@ -248,7 +260,7 @@ class DiscountService
 
             $isHeld = $holds->contains('booking_room_id', $br->id);
             $discountAmount = ($discount && $isHeld && $this->isEligible($discount, $br))
-                ? $this->computeForRoom($discount, $rate, $nights, $roomAmount)
+                ? $this->computeForRoom($discount, $rate, $nights, $roomAmount, $br->room_type_id)
                 : 0;
 
             // 📊 addon totals จาก canonical fields (สูตรอยู่ที่ AddonPricing จุดเดียว)
