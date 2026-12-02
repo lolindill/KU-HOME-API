@@ -5036,7 +5036,7 @@ Accept: application/json
 - **Authentication:** Bearer Token (Sanctum) ทุก endpoint
 - **Role Permissions:**
   - `admin`, `staff`: สิทธิ์อ่านและเขียนเต็มรูปแบบ (CRUD + Adjust Stock)
-  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
+  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/movements`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
   - `user`, `guest`: ไม่มีสิทธิ์ (HTTP 403)
 - **Derived Status:**
   - `out`: เมื่อ `quantity <= 0`
@@ -5216,6 +5216,8 @@ Accept: application/json
 #### 7. ดูประวัติการเคลื่อนไหวสต๊อก (List Stock Movements)
 `GET /api/v1/stock/{id}/movements`
 - **Headers:** `Accept: application/json`, `Authorization: Bearer <token>`
+- **Query Parameters (02/12/26 — optional ทั้งหมด):** `date_from`, `date_to`, `type`, `reason`, `user_id`, `housekeeping_task_id`, `sort` — ความหมายเดียวกับข้อ 8
+- ไม่ paginate (คืนทุก movement ที่ผ่าน filter) · แนบ `summary` เหมือนข้อ 8
 - **Response (200 OK):**
 ```json
 {
@@ -5235,7 +5237,58 @@ Accept: application/json
       "user": { ... },
       "housekeeping_task": { ... }
     }
-  ]
+  ],
+  "summary": { "count": 1, "received": 0, "issued": 5, "net": -5 }
+}
+```
+
+#### 8. ประวัติการเคลื่อนไหวสต๊อกทุกรายการ — สำหรับ Dashboard (02/12/26)
+`GET /api/v1/stock/movements`
+- **Role:** `admin`, `staff`, `housekeeping`
+- **Headers:** `Accept: application/json`, `Authorization: Bearer <token>`
+- **Query Parameters (optional ทั้งหมด):**
+
+| Param | ชนิด | ความหมาย |
+|---|---|---|
+| `date_from` | date | ตั้งแต่ต้นวัน (ตาม `created_at`) |
+| `date_to` | date, ≥ `date_from` | ถึงสิ้นวัน |
+| `type` | `in` \| `out` | `in` = รับเข้า (delta > 0) · `out` = เบิกออก (delta < 0) |
+| `reason` | string | เหตุผลแบบตรงตัว (exact) |
+| `user_id` | uuid | ผู้ทำรายการ |
+| `housekeeping_task_id` | uuid | งานแม่บ้านที่ผูก |
+| `stock_inventory_id` | uuid | สินค้ารายการเดียว |
+| `category` | string | หมวดสินค้า (`all`/`ทั้งหมด` = ไม่กรอง) |
+| `search` | string | ค้นบางส่วนใน ชื่อสินค้า · รหัสสินค้า · reason · notes |
+| `sort` | `asc` \| `desc` | ตามเวลา (default `desc` ใหม่ → เก่า) |
+| `per_page` | 1–100 | default 20 |
+| `page` | ≥ 1 | |
+
+- รวม movement ของสินค้าที่ถูก soft delete ด้วย (audit trail)
+- `summary` คำนวณจาก**ทั้งชุดที่ผ่าน filter** ไม่ใช่เฉพาะหน้าปัจจุบัน · `issued` เป็นค่าบวก · `net = received − issued`
+- filter ไม่ถูกต้อง → `422`
+- **Response (200 OK):**
+```json
+{
+  "status": "success",
+  "data": [
+    {
+      "id": "019266ea-...",
+      "stock_inventory_id": "...",
+      "delta": -5,
+      "quantity_before": 100,
+      "quantity_after": 95,
+      "reason": "used",
+      "housekeeping_task_id": null,
+      "user_id": "...",
+      "notes": "ห้อง 204",
+      "created_at": "2026-11-20T04:00:00.000000Z",
+      "stock_inventory": { "id": "...", "item_code": "SKU-SOAP", "item_name": "สบู่เหลว", "category": "Guest Amenities", ... },
+      "user": { ... },
+      "housekeeping_task": null
+    }
+  ],
+  "summary": { "count": 5, "received": 150, "issued": 35, "net": 115 },
+  "pagination": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 5 }
 }
 ```
 

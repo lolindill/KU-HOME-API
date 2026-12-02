@@ -426,6 +426,8 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     //    - เขียน: admin, staff เท่านั้น (housekeeping 403)
     Route::middleware('role:admin,staff,housekeeping')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);
+        // 📊 (02/12/26) movement log ทุกรายการ + filter สำหรับ dashboard — วางก่อน /stock/{id}
+        Route::get('/stock/movements', [StockController::class, 'allMovements']);
         Route::get('/stock/{id}', [StockController::class, 'show'])->where('id', '[0-9a-f\-]{36}');
         Route::get('/stock/{id}/movements', [StockController::class, 'movements'])->where('id', '[0-9a-f\-]{36}');
     });
