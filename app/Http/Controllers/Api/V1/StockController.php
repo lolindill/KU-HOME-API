@@ -24,12 +24,12 @@ use Illuminate\Support\Facades\Log;
 class StockController extends Controller
 {
     /**
-     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping 🪪 + housekeeping_head (02/12/26)
+     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping (head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
      */
     private function authorizeRead(Request $request): void
     {
         $user = $request->user('sanctum');
-        if (! $user || ! in_array($user->role, ['admin', 'staff', 'housekeeping', 'housekeeping_head'], true)) {
+        if (! $user || ! in_array($user->role, ['admin', 'staff', 'housekeeping'], true)) {
             abort(403, 'ไม่มีสิทธิ์เข้าถึงข้อมูลสต็อกสินค้า');
         }
     }

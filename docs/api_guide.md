@@ -116,7 +116,7 @@ Used by `GET /bookings` and `GET /users`:
 | `ku_member`   | KU member — eligible for member rates                      |
 | `staff`       | Staff — operational access                                 |
 | `housekeeping`| Housekeeping team — cleaning task access                   |
-| `housekeeping_head` | 🪪 (02/12/26) หัวหน้าแม่บ้าน — ตรวจรับ/ตีกลับงาน (`verify`/`reject`) + assign งาน + สิทธิ์แม่บ้านทุกอย่าง (สร้าง task ไม่ได้ — admin ล้วน) |
+| `housekeeping_head` | 🪪 (02/12/26) หัวหน้าแม่บ้าน — **ตรวจรับ/ตีกลับงานอย่างเดียว** (`verify`/`reject`) · ดูรายการงานทั้งหมด + รูปหลักฐานได้ (ไม่มีสิทธิ์ assign/รับงาน/สร้าง task/รายงาน/stock) |
 | `system`      | System role — automated transitions (e.g. webhook, cron)   |
 
 > ⚠️ **Note**: Guests/non-members can **no longer** use the booking system. All users must login.
@@ -3565,15 +3565,15 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 | Endpoint | Method | สิทธิ์ | หน้าที่ |
 |---|---|---|---|
 | `/dashboard/tasks` | `GET` | `admin`, `housekeeping_head` 🪪 | รายการงานทั้งหมด (+ filter) |
-| `/dashboard/tasks` | `POST` | `admin` | สร้างงานเอง (manual — head 403) |
-| `/dashboard/tasks/{id}/assign` | `PUT` | `admin`, `housekeeping_head` 🪪 | มอบหมายงานให้แม่บ้าน (→ `accepted` · re-assign งานโดนตีกลับได้) |
-| `/dashboard/tasks/unassigned` | `GET` | `admin`, `housekeeping`, `housekeeping_head` | งานที่ยังไม่มีคนรับ |
-| `/dashboard/tasks/{id}/accept` | `POST` | `admin`, `housekeeping`, `housekeeping_head` | แม่บ้านรับงานเอง (→ `accepted` · 🪪 งาน `rejected` รับกลับเองได้) |
-| `/dashboard/tasks/{id}/status` | `PATCH` | `admin`, `housekeeping`, `housekeeping_head` | เริ่มงาน/ส่งตรวจ + tick checklist — 🪪 รับเฉพาะ `in_progress` \| `pending_verification` (`done` ถูกถอด — ปิด bypass) |
+| `/dashboard/tasks` | `POST` | `admin` | สร้างงานเอง (manual) |
+| `/dashboard/tasks/{id}/assign` | `PUT` | `admin` | มอบหมายงานให้แม่บ้าน (→ `accepted` · re-assign งานโดนตีกลับได้) |
+| `/dashboard/tasks/unassigned` | `GET` | `admin`, `housekeeping` | งานที่ยังไม่มีคนรับ |
+| `/dashboard/tasks/{id}/accept` | `POST` | `admin`, `housekeeping` | แม่บ้านรับงานเอง (→ `accepted` · 🪪 งาน `rejected` รับกลับเองได้) |
+| `/dashboard/tasks/{id}/status` | `PATCH` | `admin`, `housekeeping` | เริ่มงาน/ส่งตรวจ + tick checklist — 🪪 รับเฉพาะ `in_progress` \| `pending_verification` (`done` ถูกถอด — ปิด bypass) |
 | `/dashboard/tasks/{id}/verify` 🪪 | `POST` | `admin`, `staff`, `housekeeping_head` | ตรวจรับงาน: `pending_verification → done` + hook ห้อง → `available` |
 | `/dashboard/tasks/{id}/reject` 🪪 | `POST` | `admin`, `staff`, `housekeeping_head` | ตีกลับงาน: `pending_verification → rejected` — body `verification_note` (required) |
-| `/dashboard/tasks/{id}/photos` | `POST` | `admin`, `housekeeping`, `housekeeping_head` | อัปโหลดรูป — ดูหัวข้อ "🧹 Housekeeping Task Photos API (REQ-048)" |
-| `/dashboard/tasks/{id}/photos` | `GET` | `admin`, `housekeeping`, `housekeeping_head` | ดูรูป — ดูหัวข้อเดียวกัน |
+| `/dashboard/tasks/{id}/photos` | `POST` | `admin`, `housekeeping` | อัปโหลดรูป — ดูหัวข้อ "🧹 Housekeeping Task Photos API (REQ-048)" |
+| `/dashboard/tasks/{id}/photos` | `GET` | `admin`, `housekeeping`, `housekeeping_head` 🪪 | ดูรูป (head ดูหลักฐานเพื่อตรวจ) — ดูหัวข้อเดียวกัน |
 
 **State machine (`HousekeepingTask::transitionStatus()` — 🪪 verification 02/12/26):** `unassigned → accepted → in_progress → pending_verification → done` — `done` = terminal (ล็อก แก้ต่อไม่ได้) และ**เข้าได้เฉพาะจาก `pending_verification`** (ตรวจรับผ่าน verify endpoint เท่านั้น) · `pending_verification → rejected` (ตีกลับ + `verification_note`) · `rejected → accepted` / `rejected → in_progress` (แม่บ้านรับงานกลับเอง — ไม่ต้องรอใคร) · ข้ามได้: `unassigned → in_progress` และ `accepted → pending_verification` · transition ผิดลำดับ → `422` (`Invalid task status transition from 'x' to 'y'.`) · ทุก transition เขียน audit log (`status_change_logs`, `entity_type = housekeeping_task`)
 
@@ -4173,8 +4173,8 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 | Apply/Remove Discount Code (draft) 🎟️ | ❌ | owner | ✅ |
 | Discounts Admin CRUD / Toggle 🎟️ | ❌ | ❌ | ✅ |
 | Dashboard/Housekeeping (list/create/assign) | ❌ | ❌ | ✅ |
-| Dashboard/Housekeeping (unassigned/accept/status/photos) | ❌ | ❌ | ✅ + role `housekeeping` (งานของตัวเอง) · 🪪 + `housekeeping_head` (สิทธิ์ระดับ admin — ไม่ติด own-task) |
-| Dashboard verify/reject งานแม่บ้าน 🪪 | ❌ | ❌ | ✅ + role `staff`, `housekeeping_head` (housekeeping ทั่วไป 403) |
+| Dashboard/Housekeeping (unassigned/accept/status/photos-upload) | ❌ | ❌ | ✅ + role `housekeeping` (งานของตัวเอง) 🪪 head ตรวจอย่างเดียว — ไม่อยู่กลุ่มนี้ |
+| Dashboard photos GET / verify/reject งานแม่บ้าน 🪪 | ❌ | ❌ | ✅ + role `staff`, `housekeeping_head` (housekeeping ยังดูรูปงานตัวเองได้ / ยิง verify ไม่ได้) |
 | Payment Webhook       | ✅     | ✅    | ✅    |
 
 ---
@@ -4278,7 +4278,7 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
 - **🖨️ PDF export (18/11/26):** ทุก route เดิมรับ `?format=pdf` (default `xlsx` — ไม่มี route ใหม่) → `Content-Type: application/pdf` + ชื่อไฟล์ `.pdf` · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun, ทุกหน้าซ้ำแถว title/filter/header) · `format` ค่าอื่น → `422` `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้น"}` · ⚠️ ห้ามส่ง `Accept: application/pdf` (โดน `RequireJsonAccept` → `406`) — ส่ง `Accept: application/json` หรือ `*/*` แล้วรับ body เป็น blob · รายละเอียดเต็มดู [`report_guide.md`](./report_guide.md) หัวข้อ 1
 - **สิทธิ์การเข้าถึง (Authorization):**
   - ทุกรายงานเข้าถึงได้โดยผู้ใช้สิทธิ์ `admin` และ `staff`
-  - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` 🪪 + `housekeeping_head` (02/12/26) เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2`
+  - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2` (🪪 02/12/26: head ตรวจอย่างเดียว — **ไม่**ได้สิทธิ์รายงาน)
 - **อัตราจำกัดการเรียก (Rate Limit / Throttle):** `10,1` (10 ครั้ง/นาที ต่อ IP/ผู้ใช้ ในกลุ่ม lookups)
 - **รหัสข้อผิดพลาด (Error Contract):**
   - `401 Unauthorized` — ไม่ได้ส่ง Sanctum Bearer Token หรือ Token หมดอายุ (เกิน 8 ชั่วโมง)
@@ -4299,8 +4299,8 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
 | `occupancy` | รายงานการเข้าพัก 7 วันถัดไป | `admin`, `staff` | • `date` *(required, date)*: วันที่เริ่มต้นช่วง 7 คืน |
 | `breakfast` | รายงานอาหารเช้า | `admin`, `staff` | • `date` *(required, date)*: วันที่รับประทานอาหารเช้า (เช้าวันถัดจากคืนนอน D ∈ (check_in, check_out])<br>• `breakfast_type` *(nullable, in:ทั้งหมด + code เรท active เช่น breakfast_100, breakfast_200)*: ค่าเริ่มต้นคือ 'ทั้งหมด' — 🍳 19/11/26 กรองด้วย code (แทน ชุด 100/ชุด 200 เดิม) · qty ในชีต = จำนวนผู้เข้าพักของห้อง |
 | `erp-transfer` | รายงานการโอนระหว่างหน่วยงาน | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้นสร้างการจอง<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง date_from ถึง date_to ต้อง ≤ 366 วัน)<br>• `agency_code` *(nullable, string, max:100)*: รหัส ERP ของหน่วยงาน |
-| `housekeeping` | รายงานแม่บ้าน (v1) | `admin`, `staff`, **`housekeeping`**, **`housekeeping_head`** 🪪 | • `date` *(required, date)*: วันที่ต้องการดูงานแม่บ้านและสถานะห้องพัก |
-| `housekeeping-v2` | รายงานแม่บ้าน v2 | `admin`, `staff`, **`housekeeping`**, **`housekeeping_head`** 🪪 | • `date` *(required, date)*: วันที่ต้องการดูงานแม่บ้าน (หัวคอลัมน์ checklist 3 ช่องอ่านจาก config `reporting.cleaning_checks`) |
+| `housekeeping` | รายงานแม่บ้าน (v1) | `admin`, `staff`, **`housekeeping`** | • `date` *(required, date)*: วันที่ต้องการดูงานแม่บ้านและสถานะห้องพัก |
+| `housekeeping-v2` | รายงานแม่บ้าน v2 | `admin`, `staff`, **`housekeeping`** | • `date` *(required, date)*: วันที่ต้องการดูงานแม่บ้าน (หัวคอลัมน์ checklist 3 ช่องอ่านจาก config `reporting.cleaning_checks`) |
 | `room-status` | รายงานสถานะห้องพัก real-time | `admin`, `staff` | • `status` *(nullable, in:ทุกสถานะ,OCC,OOO,EA,VD,VC)*: กรองสถานะห้อง (รายงาน snapshot ณ เวลาที่ export ปัจจุบัน — **ไม่รับพารามิเตอร์วันที่**) |
 | `extra-bed` | รายงานเตียงเสริม | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน — **คอลัมน์ขยาย dynamic ตามคืนในช่วงวันที่**, ยอด inventory อิง config `reporting.extra_bed_fleet_size`) |
 | `supplies` | รายงานวัสดุสิ้นเปลือง | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน)<br>• `category` *(nullable, string, max:100)*: หมวดหมู่พัสดุ (แสดง minimal จาก `stock_inventories` ฟิลด์ที่ไม่มีตารางรองจะเว้นว่าง) |
@@ -4466,7 +4466,7 @@ Accept: application/json
 ### 5. Housekeeping Task Checklist Tick (บันทึก Checklist แม่บ้าน)
 
 `PATCH /api/v1/dashboard/tasks/{id}/status` รองรับการบันทึกรายการตรวจสอบความสะอาด 3 ข้อ (spec §2.4):
-- **สิทธิ์:** `admin`, `housekeeping` 🪪 หรือ `housekeeping_head` (02/12/26)
+- **สิทธิ์:** `admin` หรือ `housekeeping`
 - **ฟิลด์ Request Body:**
   - `cleaning_check_1`: nullable boolean — ตรวจความสะอาดข้อ 1 (ค่าเริ่มต้น: ทำความสะอาดห้องน้ำ)
   - `cleaning_check_2`: nullable boolean — ตรวจความสะอาดข้อ 2 (ค่าเริ่มต้น: เครื่องนอน/ผ้า)
@@ -4803,9 +4803,8 @@ Accept: application/json
 
 - **Endpoint:** `POST /api/v1/dashboard/tasks/{id}/photos`
 - **Auth:** `auth:sanctum`
-- **Role:** `admin`, `housekeeping` 🪪 + `housekeeping_head` (02/12/26)
+- **Role:** `admin`, `housekeeping`
   - `housekeeping`: อัปโหลดได้เฉพาะ task ที่ตนเองได้รับมอบหมาย (`assigned_to === auth.id`) หากเป็นงานของคนอื่นหรือยังไม่มีผู้รับ จะได้ `403 Forbidden`
-  - `housekeeping_head`: อัปโหลดได้กับทุก task (สิทธิ์ระดับ admin)
   - `admin`: อัปโหลดได้กับทุก task
 - **Content-Type:** `multipart/form-data`
 - **Headers:** `Accept: application/json`
@@ -4869,9 +4868,9 @@ Accept: application/json
 
 - **Endpoint:** `GET /api/v1/dashboard/tasks/{id}/photos`
 - **Auth:** `auth:sanctum`
-- **Role:** `admin`, `housekeeping` 🪪 + `housekeeping_head` (02/12/26)
+- **Role:** `admin`, `housekeeping` 🪪 + `housekeeping_head` (02/12/26 — ดูอย่างเดียวเพื่อตรวจ)
   - `housekeeping`: ดูได้เฉพาะงานที่ได้รับมอบหมาย (`assigned_to === auth.id`) หากเป็นงานของแม่บ้านคนอื่น จะได้ `403 Forbidden`
-  - `housekeeping_head`: ดูได้ทุกงาน (ตรวจรับงานต้องเห็นหลักฐาน before/after — รวมถึงไฟล์รูปผ่าน `GET /images/{id}/file`)
+  - `housekeeping_head`: ดูได้ทุกงาน (ตรวจรับงานต้องเห็นหลักฐาน before/after — รวมถึงไฟล์รูปผ่าน `GET /images/{id}/file` · **อัปโหลดไม่ได้**)
   - `admin`: ดูได้ทุกงาน
 - **Headers:** `Accept: application/json`
 
@@ -4955,7 +4954,7 @@ Accept: application/json
 - **Authentication:** Bearer Token (Sanctum) ทุก endpoint
 - **Role Permissions:**
   - `admin`, `staff`: สิทธิ์อ่านและเขียนเต็มรูปแบบ (CRUD + Adjust Stock)
-  - `housekeeping` 🪪 + `housekeeping_head` (02/12/26): สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403
+  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
   - `user`, `guest`: ไม่มีสิทธิ์ (HTTP 403)
 - **Derived Status:**
   - `out`: เมื่อ `quantity <= 0`

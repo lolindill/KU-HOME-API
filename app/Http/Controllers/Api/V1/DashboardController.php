@@ -22,17 +22,19 @@ use Illuminate\Support\Str;
  *    Endpoint map:
  *      GET    /dashboard/tasks               (admin|head)   — listTasks (+ filter ?status=&type=)
  *      POST   /dashboard/tasks               (admin)        — createTask (manual: daily/monthly/group/pre_checkin)
- *      PUT    /dashboard/tasks/{id}/assign   (admin|head)   — assignTask (skip accepted)
- *      GET    /dashboard/tasks/unassigned    (admin|hk|head) — unassignedTasks
- *      POST   /dashboard/tasks/{id}/accept   (admin|hk|head) — acceptTask
- *      PATCH  /dashboard/tasks/{id}/status   (admin|hk|head) — updateStatus (by task_id — in_progress|pending_verification เท่านั้น)
+ *      PUT    /dashboard/tasks/{id}/assign   (admin)        — assignTask (skip accepted)
+ *      GET    /dashboard/tasks/unassigned    (admin|hk)     — unassignedTasks
+ *      POST   /dashboard/tasks/{id}/accept   (admin|hk)     — acceptTask
+ *      PATCH  /dashboard/tasks/{id}/status   (admin|hk)     — updateStatus (by task_id — in_progress|pending_verification เท่านั้น)
  *      POST   /dashboard/tasks/{id}/verify   (admin|staff|head) — verifyTask — pending_verification → done + room → available
  *      POST   /dashboard/tasks/{id}/reject   (admin|staff|head) — rejectTask — pending_verification → rejected (+verification_note)
+ *      POST   /dashboard/tasks/{id}/photos   (admin|hk)     — uploadPhoto
+ *      GET    /dashboard/tasks/{id}/photos   (admin|hk|head) — listPhotos (head ดูหลักฐานเพื่อตรวจ)
  *
  *    🪪 (2026-12-02, housekeeping-head-verify): แม่บ้านกดเสร็จ → งานเข้า pending_verification
  *    — "done" ต้องผ่านการตรวจรับเสมอ (head + admin + staff) · hook ห้อง → available ย้ายมาอยู่
- *    ที่ verifyTask · role `housekeeping_head` = สิทธิ์ระดับ admin ใน dashboard endpoints
- *    (ไม่ติด own-task restriction) ยกเว้น createTask (admin ล้วน)
+ *    ที่ verifyTask · role `housekeeping_head` = **ตรวจอย่างเดียว** (มติแก้ 02/12/26 — ถอด
+ *    assign + สิทธิ์แม่บ้านทั้งหมดแล้ว) เหลือแค่ list + verify/reject + ดูรูปหลักฐาน
  *
  *    Fix S-B2: updateStatus ใช้ task_id แทน room_id (กันสับสนเมื่อมีหลาย task/ห้อง)
  *    Fix S-B4: แยก routes admin vs housekeeper + defense-in-depth role check ในทุก method
@@ -132,14 +134,15 @@ class DashboardController extends Controller
     }
 
     /**
-     * Admin/head assign housekeeper ให้ task — skip accepted (status=accepted ตรงๆ)
-     * 🪪 (02/12/26) หัวหน้าแม่บ้าน assign ได้ด้วย · re-assign งานโดนตีกลับ (rejected→accepted) ได้ผ่านทางนี้เช่นกัน
+     * Admin assign housekeeper ให้ task — skip accepted (status=accepted ตรงๆ)
+     * 🪪 (02/12/26) head ตรวจอย่างเดียว — assign เป็นของ admin ล้วน (แก้มติเดิม)
+     * re-assign งานโดนตีกลับ (rejected→accepted) ทำได้ผ่านทางนี้เช่นกัน
      */
     public function assignTask(AssignTaskRequest $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping_head'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือหัวหน้าแม่บ้านถึงจะ assign งานได้');
+        if (! $user || $user->role !== 'admin') {
+            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะ assign งานได้');
         }
 
         $validated = $request->validated();
@@ -182,7 +185,7 @@ class DashboardController extends Controller
     }
 
     // ============================================
-    // 🧹 Shared endpoints — admin OR housekeeping OR housekeeping_head
+    // 🧹 Shared endpoints — admin OR housekeeping (head ตรวจอย่างเดียว — ไม่อยู่กลุ่มนี้)
     // ============================================
 
     /**
@@ -191,8 +194,8 @@ class DashboardController extends Controller
     public function unassignedTasks(Request $request)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping', 'housekeeping_head'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมิน หัวหน้าแม่บ้าน หรือแม่บ้านถึงจะดูงานที่ยังไม่มีคนรับได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูงานที่ยังไม่มีคนรับได้');
         }
 
         $tasks = HousekeepingTask::with(['room.roomType'])
@@ -215,8 +218,8 @@ class DashboardController extends Controller
     public function acceptTask(Request $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping', 'housekeeping_head'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมิน หัวหน้าแม่บ้าน หรือแม่บ้านถึงจะ accept งานได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะ accept งานได้');
         }
 
         try {
@@ -270,8 +273,8 @@ class DashboardController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping', 'housekeeping_head'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมิน หัวหน้าแม่บ้าน หรือแม่บ้านถึงจะอัปเดตสถานะงานได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปเดตสถานะงานได้');
         }
 
         $validated = $request->validate([
@@ -485,8 +488,8 @@ class DashboardController extends Controller
     public function uploadPhoto(Request $request, string $id)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping', 'housekeeping_head'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมิน หัวหน้าแม่บ้าน หรือแม่บ้านถึงจะอัปโหลดรูปภาพได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะอัปโหลดรูปภาพได้');
         }
 
         $task = HousekeepingTask::find($id);

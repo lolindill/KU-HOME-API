@@ -205,22 +205,22 @@ class RouteProtectionTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_head_can_access_unassigned_tasks(): void
+    public function test_head_cannot_access_unassigned_tasks(): void
     {
+        // 🪪 มติแก้ 02/12/26: head ตรวจอย่างเดียว — ไม่รับงาน จึงไม่เห็นคิว unassigned
         $this->actingAsHousekeepingHead();
         $response = $this->getJson('/api/v1/dashboard/tasks/unassigned');
-        $response->assertStatus(200);
+        $response->assertStatus(403);
     }
 
-    public function test_head_passes_role_gate_on_assign(): void
+    public function test_head_cannot_assign_task(): void
     {
+        // 🪪 มติแก้ 02/12/26: assign กลับเป็น admin ล้วน (route อยู่ในกลุ่ม role:admin เดิม)
         $this->actingAsHousekeepingHead();
-        // task uuid สุ่ม → 404 (ผ่าน role gate แล้ว) — ต่างจาก housekeeping ที่โดน 403 ก่อน
-        // (assigned_to ต้องเป็น user จริง — AssignTaskRequest มี exists rule ตรวจก่อน controller)
         $response = $this->putJson('/api/v1/dashboard/tasks/'.Str::uuid().'/assign', [
             'assigned_to' => User::factory()->create(['role' => 'housekeeping'])->id,
         ]);
-        $response->assertStatus(404);
+        $response->assertStatus(403);
     }
 
     public function test_head_passes_role_gate_on_verify(): void

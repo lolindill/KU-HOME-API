@@ -344,7 +344,7 @@ class HousekeepingTaskTest extends TestCase
     }
 
     // ============================================
-    // 🪪 Head endpoints — listTasks / assignTask (head ผ่าน) · createTask (head โดน 403)
+    // 🪪 Head endpoints — listTasks (head ผ่าน) · assign/createTask (head โดน 403 — ตรวจอย่างเดียว)
     // ============================================
 
     public function test_head_can_list_tasks(): void
@@ -359,8 +359,9 @@ class HousekeepingTaskTest extends TestCase
             ->assertJsonPath('total_tasks', 1);
     }
 
-    public function test_head_can_assign_task(): void
+    public function test_head_cannot_assign_task(): void
     {
+        // 🪪 มติแก้ 02/12/26: head ตรวจอย่างเดียว — assign เป็นของ admin ล้วน
         $room = $this->makeRoom('checkout_makeup');
         $task = $this->makeTask($room, 'unassigned');
         $hk = $this->createHousekeeping();
@@ -370,14 +371,12 @@ class HousekeepingTaskTest extends TestCase
             'assigned_to' => $hk->id,
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('task.task_status', 'accepted')
-            ->assertJsonPath('task.assigned_to', $hk->id);
+        $response->assertStatus(403);
     }
 
-    public function test_head_can_reassign_rejected_task(): void
+    public function test_admin_can_reassign_rejected_task(): void
     {
-        // 🪪 head re-assign งานโดนตีกลับให้แม่บ้านคนอื่นได้ (rejected → accepted)
+        // 🪪 admin re-assign งานโดนตีกลับให้แม่บ้านคนอื่นได้ (rejected → accepted)
         $room = $this->makeRoom('checkout_makeup');
         $task = $this->makeTask($room, 'unassigned');
         $task->transitionStatus('accepted');
@@ -386,7 +385,7 @@ class HousekeepingTaskTest extends TestCase
         $task->transitionStatus('rejected');
 
         $newHk = $this->createHousekeeping();
-        $this->actingAsHousekeepingHead();
+        $this->actingAsAdmin();
         $response = $this->putJson("/api/v1/dashboard/tasks/{$task->id}/assign", [
             'assigned_to' => $newHk->id,
         ]);
@@ -398,7 +397,7 @@ class HousekeepingTaskTest extends TestCase
 
     public function test_head_cannot_create_task(): void
     {
-        // สร้างงาน = admin ล้วน (มติ owner — head ได้แค่ list/assign/verify)
+        // สร้างงาน = admin ล้วน (มติ owner — head ได้แค่ list + verify/reject + ดูรูปหลักฐาน)
         $room = $this->makeRoom('available');
 
         $this->actingAsHousekeepingHead();
