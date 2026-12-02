@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
 class StockController extends Controller
 {
     /**
-     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping
+     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping (head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
      */
     private function authorizeRead(Request $request): void
     {

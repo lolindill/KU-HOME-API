@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class CheckRole
 {
-    // user ku_member staff admin housekeeping
+    // user ku_member staff admin housekeeping housekeeping_head (02/12/26)
     /**
      * Handle an incoming request.
      *

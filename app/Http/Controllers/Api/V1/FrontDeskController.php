@@ -268,7 +268,7 @@ class FrontDeskController extends Controller
             //    · ครอบทั้งเคสส่ง room_id ใหม่และใช้ห้องที่ผูกไว้ (จุดเดียวหลังจับคู่ห้องแล้ว)
             if ($room->status === 'dirty') {
                 $dirtyTaskExists = HousekeepingTask::where('room_id', $room->id)
-                    ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                    ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                     ->exists();
                 if (! $dirtyTaskExists) {
                     HousekeepingTask::create([
@@ -386,7 +386,7 @@ class FrontDeskController extends Controller
                 // 🧹 Phase A (15/07/26): สร้าง housekeeping task — เพิ่ม task_type + duplicate guard (Fix S-B2)
                 //    ก่อนสร้าง → เช็คว่ามี active task ในห้องนี้อยู่แล้วหรือไม่ ถ้ามีไม่สร้างซ้ำ
                 $activeExists = HousekeepingTask::where('room_id', $room->id)
-                    ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                    ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                     ->exists();
 
                 if (! $activeExists) {

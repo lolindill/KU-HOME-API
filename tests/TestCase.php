@@ -68,6 +68,14 @@ abstract class TestCase extends BaseTestCase
         return $this->actingAs($hk, 'sanctum');
     }
 
+    // 🪪 (02/12/26, housekeeping-head-verify): หัวหน้าแม่บ้าน — ตรวจรับ/ตีกลับ + assign + งานแม่บ้าน
+    protected function actingAsHousekeepingHead(): static
+    {
+        $head = User::factory()->create(['role' => 'housekeeping_head']);
+
+        return $this->actingAs($head, 'sanctum');
+    }
+
     protected function createAdmin(): User
     {
         return User::factory()->create(['role' => 'admin']);
@@ -78,8 +86,16 @@ abstract class TestCase extends BaseTestCase
         return User::factory()->create(['role' => 'user']);
     }
 
+    // ℹ️ ไม่มี createStaff() รวมกลาง — หลาย test file นิยาม createStaff ของตัวเอง (บางไฟล์ private
+    //    override ไม่ได้) ใช้ User::factory()->create(['role' => 'staff']) inline แทน
+
     protected function createHousekeeping(): User
     {
         return User::factory()->create(['role' => 'housekeeping']);
+    }
+
+    protected function createHousekeepingHead(): User
+    {
+        return User::factory()->create(['role' => 'housekeeping_head']);
     }
 }

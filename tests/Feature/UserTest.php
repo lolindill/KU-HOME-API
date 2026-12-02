@@ -62,7 +62,7 @@ class UserTest extends TestCase
     {
         $this->actingAsAdmin();
 
-        foreach (['staff', 'housekeeping', 'ku_member'] as $role) {
+        foreach (['staff', 'housekeeping', 'housekeeping_head', 'ku_member'] as $role) {
             $user = User::factory()->create(['role' => 'user']);
             $response = $this->putJson("/api/v1/users/{$user->id}", [
                 'role' => $role,

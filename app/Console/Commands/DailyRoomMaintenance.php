@@ -192,7 +192,7 @@ class DailyRoomMaintenance extends Command
 
                 // สร้าง task 'pre_checkin' ถ้ายังไม่มี active task
                 $activeExists = HousekeepingTask::where('room_id', $room->id)
-                    ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                    ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                     ->exists();
                 if (! $activeExists) {
                     HousekeepingTask::create([
@@ -265,7 +265,7 @@ class DailyRoomMaintenance extends Command
 
             // 🧹 สร้าง task 'daily' ถ้ายังไม่มี active task ในห้องนี้
             $activeExists = HousekeepingTask::where('room_id', $room->id)
-                ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES) // 🪪 รวม pending_verification/rejected — งานยังไม่ปิดจริง
                 ->exists();
             if (! $activeExists) {
                 HousekeepingTask::create([

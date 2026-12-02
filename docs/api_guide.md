@@ -116,6 +116,7 @@ Used by `GET /bookings` and `GET /users`:
 | `ku_member`   | KU member — eligible for member rates                      |
 | `staff`       | Staff — operational access                                 |
 | `housekeeping`| Housekeeping team — cleaning task access                   |
+| `housekeeping_head` | 🪪 (02/12/26) หัวหน้าแม่บ้าน — **ตรวจรับ/ตีกลับงานอย่างเดียว** (`verify`/`reject`) · ดูรายการงานทั้งหมด + รูปหลักฐานได้ (ไม่มีสิทธิ์ assign/รับงาน/สร้าง task/รายงาน/stock) |
 | `system`      | System role — automated transitions (e.g. webhook, cron)   |
 
 > ⚠️ **Note**: Guests/non-members can **no longer** use the booking system. All users must login.
@@ -2119,7 +2120,7 @@ curl -X POST /api/v1/bookings/{id}/confirm \
 
 🔐 **(26/10/26) ต้องส่ง `Authorization: Bearer <token>`** — token + signature คุมคู่กัน (2 ชั้น) · ผู้ขอต้องเป็น:
 - **admin** — เห็นได้ทุกรูป
-- **เจ้าของรูปตาม imageable** — สลิป (`BookingConfirmation`) / check-in evidence (`BookingRoom`) → เจ้าของ booking (org booking `user_id = null` → admin เท่านั้น) · รูป housekeeping (`HousekeepingTask`) → แม่บ้านที่ถูก `assigned_to` · 🖼️ **(11/11/26)** avatar (`User`) → เจ้าของโปรไฟล์เอง
+- **เจ้าของรูปตาม imageable** — สลิป (`BookingConfirmation`) / check-in evidence (`BookingRoom`) → เจ้าของ booking (org booking `user_id = null` → admin เท่านั้น) · รูป housekeeping (`HousekeepingTask`) → แม่บ้านที่ถูก `assigned_to` 🪪 **(02/12/26)** + หัวหน้าแม่บ้าน (`housekeeping_head` — ตรวจรับงานต้องเห็นหลักฐาน before/after) · 🖼️ **(11/11/26)** avatar (`User`) → เจ้าของโปรไฟล์เอง
 - type แปลกปลอม → admin เท่านั้น (fail-closed)
 
 **Throttle**: `10,1`
@@ -3645,16 +3646,27 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 
 | Endpoint | Method | สิทธิ์ | หน้าที่ |
 |---|---|---|---|
-| `/dashboard/tasks` | `GET` | `admin` | รายการงานทั้งหมด (+ filter) |
+| `/dashboard/tasks` | `GET` | `admin`, `housekeeping_head` 🪪 | รายการงานทั้งหมด (+ filter) |
 | `/dashboard/tasks` | `POST` | `admin` | สร้างงานเอง (manual) |
-| `/dashboard/tasks/{id}/assign` | `PUT` | `admin` | มอบหมายงานให้แม่บ้าน (→ `accepted`) |
+| `/dashboard/tasks/{id}/assign` | `PUT` | `admin` | มอบหมายงานให้แม่บ้าน (→ `accepted` · re-assign งานโดนตีกลับได้) |
 | `/dashboard/tasks/unassigned` | `GET` | `admin`, `housekeeping` | งานที่ยังไม่มีคนรับ |
-| `/dashboard/tasks/{id}/accept` | `POST` | `admin`, `housekeeping` | แม่บ้านรับงานเอง (→ `accepted`) |
-| `/dashboard/tasks/{id}/status` | `PATCH` | `admin`, `housekeeping` | เริ่ม/ปิดงาน + tick checklist |
+| `/dashboard/tasks/{id}/accept` | `POST` | `admin`, `housekeeping` | แม่บ้านรับงานเอง (→ `accepted` · 🪪 งาน `rejected` รับกลับเองได้) |
+| `/dashboard/tasks/{id}/status` | `PATCH` | `admin`, `housekeeping` | เริ่มงาน/ส่งตรวจ + tick checklist — 🪪 รับเฉพาะ `in_progress` \| `pending_verification` (`done` ถูกถอด — ปิด bypass) |
+| `/dashboard/tasks/{id}/verify` 🪪 | `POST` | `admin`, `staff`, `housekeeping_head` | ตรวจรับงาน: `pending_verification → done` + hook ห้อง → `available` |
+| `/dashboard/tasks/{id}/reject` 🪪 | `POST` | `admin`, `staff`, `housekeeping_head` | ตีกลับงาน: `pending_verification → rejected` — body `verification_note` (required) |
 | `/dashboard/tasks/{id}/photos` | `POST` | `admin`, `housekeeping` | อัปโหลดรูป — ดูหัวข้อ "🧹 Housekeeping Task Photos API (REQ-048)" |
-| `/dashboard/tasks/{id}/photos` | `GET` | `admin`, `housekeeping` | ดูรูป — ดูหัวข้อเดียวกัน |
+| `/dashboard/tasks/{id}/photos` | `GET` | `admin`, `housekeeping`, `housekeeping_head` 🪪 | ดูรูป (head ดูหลักฐานเพื่อตรวจ) — ดูหัวข้อเดียวกัน |
 
-**State machine (`HousekeepingTask::transitionStatus()`):** `unassigned → accepted → in_progress → done` — `done` = terminal (ล็อก แก้ต่อไม่ได้) · ข้ามได้: `unassigned → in_progress` (admin เท่านั้นในทางปฏิบัติ) และ `accepted → done` · transition ผิดลำดับ → `422` (`Invalid task status transition from 'x' to 'y'.`) · ทุก transition เขียน audit log (`status_change_logs`, `entity_type = housekeeping_task`)
+**State machine (`HousekeepingTask::transitionStatus()` — 🪪 verification 02/12/26):** `unassigned → accepted → in_progress → pending_verification → done` — `done` = terminal (ล็อก แก้ต่อไม่ได้) และ**เข้าได้เฉพาะจาก `pending_verification`** (ตรวจรับผ่าน verify endpoint เท่านั้น) · `pending_verification → rejected` (ตีกลับ + `verification_note`) · `rejected → accepted` / `rejected → in_progress` (แม่บ้านรับงานกลับเอง — ไม่ต้องรอใคร) · ข้ามได้: `unassigned → in_progress` และ `accepted → pending_verification` · transition ผิดลำดับ → `422` (`Invalid task status transition from 'x' to 'y'.`) · ทุก transition เขียน audit log (`status_change_logs`, `entity_type = housekeeping_task`)
+
+**🪪 Verification flow (2026-12-02, housekeeping-head-verify):**
+1. แม่บ้านกดเสร็จ → `PATCH .../status` `status=pending_verification` — `completed_at` จับที่จุดนี้ · **ห้องยังไม่กลับ `available`**
+2. หัวหน้าแม่บ้าน / admin / staff ตรวจ:
+   - ผ่าน → `POST .../verify` — set `verified_by`/`verified_at` + งาน `done` + hook ห้อง (`checkout_makeup|dirty|prep_checkin → available` — ห้อง `occupied` ไม่แตะ)
+   - ไม่ผ่าน → `POST .../reject` (`verification_note` บังคับ ≤ 1000 ตัวอักษร) — งาน `rejected` ห้องคงสถานะเดิม
+3. งาน `rejected` → แม่บ้านรับกลับเอง (accept/PATCH) → แก้ → ส่งตรวจซ้ำ (ผลตรวจเก่าเคลียร์อัตโนมัติ)
+- งาน `pending_verification`/`rejected` ยังนับเป็นงาน active (`HousekeepingTask::ACTIVE_STATUSES`) — กันสร้าง task ทับในห้องเดียวกันทุกจุด duplicate-guard
+- ⚠️ **Breaking (frontend ku-home):** `PATCH status=done` ใช้ไม่ได้อีกต่อไป (422) — ยิง `POST .../verify` แทน
 
 **Task object (shape เดียวกันทุก endpoint):**
 ```json
@@ -3671,16 +3683,19 @@ Records a completed payment (เงินสดหน้าเคาน์เต
   "scheduled_for": "2026-12-01",
   "requested_at": "2026-12-01 10:30",
   "accepted_at": "2026-12-01 10:45",
-  "completed_at": null
+  "completed_at": null,
+  "verified_by": null,
+  "verified_at": null,
+  "verification_note": null
 }
 ```
-> `task_type` = `pre_checkin` | `checkout` | `checkout_then_in` | `daily` | `monthly` | `group` · `task_status` = `unassigned` | `accepted` | `in_progress` | `done` · `room_type` = `name_en` ของประเภทห้อง (`"N/A"` ถ้าไม่มี) · `scheduled_for`/`accepted_at`/`completed_at` เป็น `null` ได้
+> `task_type` = `pre_checkin` | `checkout` | `checkout_then_in` | `daily` | `monthly` | `group` · `task_status` = `unassigned` | `accepted` | `in_progress` | `pending_verification` | `rejected` | `done` · `room_type` = `name_en` ของประเภทห้อง (`"N/A"` ถ้าไม่มี) · `scheduled_for`/`accepted_at`/`completed_at` เป็น `null` ได้ · 🪪 `verified_by`/`verified_at` เต็มเมื่อตรวจรับผ่าน · `verification_note` = เหตุผลตอนโดนตีกลับ (เคลียร์ทุกครั้งที่ส่งตรวจใหม่)
 
 ---
 
 ### GET `/dashboard/tasks` — List all tasks
 
-🔒 **Admin only**
+🔒 **Admin + housekeeping_head** 🪪
 
 **Query Params (optional):** `status` (เช่น `unassigned`, `done`) · `type` (= `task_type`) — เรียงเก่า → ใหม่ (`created_at asc`)
 
@@ -3796,7 +3811,7 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 | `name`        | string    | Full name                              |
 | `email`       | string    | Unique email                           |
 | `password`    | string    | Hashed (bcrypt)                        |
-| `role`        | string    | `user`, `guest`, `ku_member`, `staff`, `admin`, `housekeeping`, `system` (default: `user`) |
+| `role`        | string    | `user`, `guest`, `ku_member`, `staff`, `admin`, `housekeeping`, `housekeeping_head`, `system` (default: `user`) |
 | `status`      | string    | `active` \| `inactive` (default: `active`) — inactive = login ไม่ได้ (2026-11-27 แทน `ver`) |
 | `created_at`  | timestamp |                                        |
 | `updated_at`  | timestamp |                                        |
@@ -4240,7 +4255,8 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 | Apply/Remove Discount Code (draft) 🎟️ | ❌ | owner | ✅ |
 | Discounts Admin CRUD / Toggle 🎟️ | ❌ | ❌ | ✅ |
 | Dashboard/Housekeeping (list/create/assign) | ❌ | ❌ | ✅ |
-| Dashboard/Housekeeping (unassigned/accept/status/photos) | ❌ | ❌ | ✅ + role `housekeeping` (งานของตัวเอง) |
+| Dashboard/Housekeeping (unassigned/accept/status/photos-upload) | ❌ | ❌ | ✅ + role `housekeeping` (งานของตัวเอง) 🪪 head ตรวจอย่างเดียว — ไม่อยู่กลุ่มนี้ |
+| Dashboard photos GET / verify/reject งานแม่บ้าน 🪪 | ❌ | ❌ | ✅ + role `staff`, `housekeeping_head` (housekeeping ยังดูรูปงานตัวเองได้ / ยิง verify ไม่ได้) |
 | Payment Webhook       | ✅     | ✅    | ✅    |
 
 ---
@@ -4344,7 +4360,7 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
 - **🖨️ PDF export (18/11/26):** ทุก route เดิมรับ `?format=pdf` (default `xlsx` — ไม่มี route ใหม่) → `Content-Type: application/pdf` + ชื่อไฟล์ `.pdf` · PDF = หน้า print ของ xlsx เดียวกัน (A4 landscape, ฟอนต์ไทย Sarabun, ทุกหน้าซ้ำแถว title/filter/header) · `format` ค่าอื่น → `422` `{"status":"error","message":"format รองรับเฉพาะ xlsx หรือ pdf เท่านั้น"}` · ⚠️ ห้ามส่ง `Accept: application/pdf` (โดน `RequireJsonAccept` → `406`) — ส่ง `Accept: application/json` หรือ `*/*` แล้วรับ body เป็น blob · รายละเอียดเต็มดู [`report_guide.md`](./report_guide.md) หัวข้อ 1
 - **สิทธิ์การเข้าถึง (Authorization):**
   - ทุกรายงานเข้าถึงได้โดยผู้ใช้สิทธิ์ `admin` และ `staff`
-  - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2`
+  - มี **2 ฉบับแม่บ้าน** ที่อนุญาตให้ผู้ใช้สิทธิ์ `housekeeping` เข้าถึงเพิ่มเติมได้ ได้แก่ `housekeeping` และ `housekeeping-v2` (🪪 02/12/26: head ตรวจอย่างเดียว — **ไม่**ได้สิทธิ์รายงาน)
 - **อัตราจำกัดการเรียก (Rate Limit / Throttle):** `10,1` (10 ครั้ง/นาที ต่อ IP/ผู้ใช้ ในกลุ่ม lookups)
 - **รหัสข้อผิดพลาด (Error Contract):**
   - `401 Unauthorized` — ไม่ได้ส่ง Sanctum Bearer Token หรือ Token หมดอายุ (เกิน 8 ชั่วโมง)
@@ -4934,8 +4950,9 @@ Accept: application/json
 
 - **Endpoint:** `GET /api/v1/dashboard/tasks/{id}/photos`
 - **Auth:** `auth:sanctum`
-- **Role:** `admin`, `housekeeping`
+- **Role:** `admin`, `housekeeping` 🪪 + `housekeeping_head` (02/12/26 — ดูอย่างเดียวเพื่อตรวจ)
   - `housekeeping`: ดูได้เฉพาะงานที่ได้รับมอบหมาย (`assigned_to === auth.id`) หากเป็นงานของแม่บ้านคนอื่น จะได้ `403 Forbidden`
+  - `housekeeping_head`: ดูได้ทุกงาน (ตรวจรับงานต้องเห็นหลักฐาน before/after — รวมถึงไฟล์รูปผ่าน `GET /images/{id}/file` · **อัปโหลดไม่ได้**)
   - `admin`: ดูได้ทุกงาน
 - **Headers:** `Accept: application/json`
 
@@ -5019,7 +5036,7 @@ Accept: application/json
 - **Authentication:** Bearer Token (Sanctum) ทุก endpoint
 - **Role Permissions:**
   - `admin`, `staff`: สิทธิ์อ่านและเขียนเต็มรูปแบบ (CRUD + Adjust Stock)
-  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403
+  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
   - `user`, `guest`: ไม่มีสิทธิ์ (HTTP 403)
 - **Derived Status:**
   - `out`: เมื่อ `quantity <= 0`

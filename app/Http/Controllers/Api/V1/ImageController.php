@@ -33,6 +33,9 @@ class ImageController extends Controller
      *
      * 🔐 auth:sanctum + signed (ดู middleware ใน routes/api.php) — ผู้ขอต้องเป็น
      *    เจ้าของรูปตาม imageable หรือ admin เท่านั้น
+     *    🪪 (02/12/26, housekeeping-head-verify) ข้อยกเว้นเดียว: รูปงานแม่บ้าน (HousekeepingTask)
+     *    หัวหน้าแม่บ้านดูได้ด้วย — ตรวจรับงานต้องเห็นหลักฐาน before/after
+     *    (รูปอื่น — สลิป/evidence/avatar — ยังเข้มเดิม เจ้าของหรือ admin เท่านั้น)
      *    และ route นี้ exempt RequireJsonAccept เพื่อให้ fetch ที่ส่ง Accept: image/* โหลดได้
      *    (frontend ใช้ fetch + Authorization header + blob URL — <img src> ใส่ token ไม่ได้)
      */
@@ -58,7 +61,10 @@ class ImageController extends Controller
             default => null,
         };
 
-        if ($user->role !== 'admin' && $user->id !== $ownerId) {
+        // 🪪 (02/12/26) หัวหน้าแม่บ้านดูรูปงานแม่บ้านได้ (evidence ของการตรวจรับ) — เคสอื่นยังเข้มเดิม
+        $headMayView = $imageable instanceof HousekeepingTask && $user->role === 'housekeeping_head';
+
+        if ($user->role !== 'admin' && $user->id !== $ownerId && ! $headMayView) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'คุณไม่มีสิทธิ์ดูรูปภาพนี้ (เฉพาะเจ้าของหรือผู้ดูแลระบบ)',
