@@ -98,7 +98,6 @@ class StockTest extends TestCase
                 'quantity' => 25,
                 'unit' => 'ชิ้น',
                 'reorder_point' => 10,
-                'max_stock' => 100,
                 'notes' => 'โน้ตการทดสอบ',
             ]);
             $createRes->assertStatus(201);

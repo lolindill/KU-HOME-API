@@ -132,7 +132,6 @@ class StockController extends Controller
                 'quantity' => $initialQuantity,
                 'unit' => $validated['unit'] ?? 'unit',
                 'reorder_point' => (int) ($validated['reorder_point'] ?? 0),
-                'max_stock' => isset($validated['max_stock']) ? (int) $validated['max_stock'] : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -188,7 +187,7 @@ class StockController extends Controller
             }
 
             $updateData = [];
-            foreach (['item_code', 'item_name', 'category', 'unit', 'reorder_point', 'max_stock', 'notes'] as $field) {
+            foreach (['item_code', 'item_name', 'category', 'unit', 'reorder_point', 'notes'] as $field) {
                 if (array_key_exists($field, $validated)) {
                     $updateData[$field] = $validated[$field];
                 }

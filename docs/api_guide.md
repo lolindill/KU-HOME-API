@@ -4971,7 +4971,6 @@ Accept: application/json
       "quantity": 150,
       "unit": "ขวด",
       "reorder_point": 50,
-      "max_stock": 500,
       "status": "ok",
       "notes": "สต็อกชั้น 1",
       "created_at": "2026-10-14T03:00:00.000000Z",
@@ -4996,7 +4995,6 @@ Accept: application/json
     "quantity": 150,
     "unit": "ขวด",
     "reorder_point": 50,
-    "max_stock": 500,
     "status": "ok",
     "notes": null,
     "created_at": "2026-10-14T03:00:00.000000Z",
@@ -5018,7 +5016,6 @@ Accept: application/json
   "quantity": 100,
   "unit": "ขวด",
   "reorder_point": 30,
-  "max_stock": 300,
   "notes": "ยี่ห้อ KU Fresh",
   "reason": "เปิดคลังรอบใหม่"
 }
@@ -5036,7 +5033,6 @@ Accept: application/json
     "quantity": 100,
     "unit": "ขวด",
     "reorder_point": 30,
-    "max_stock": 300,
     "status": "ok",
     "notes": "ยี่ห้อ KU Fresh",
     "created_at": "2026-10-14T03:10:00.000000Z",

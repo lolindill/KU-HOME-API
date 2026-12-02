@@ -20,7 +20,6 @@ class UpdateStockInventoryRequest extends FormRequest
             'quantity' => 'nullable|integer|min:0',
             'unit' => 'nullable|string|max:50',
             'reorder_point' => 'nullable|integer|min:0',
-            'max_stock' => 'nullable|integer|min:0',
             'notes' => 'nullable|string',
             'reason' => 'nullable|string|max:255',
             'housekeeping_task_id' => 'nullable|uuid|exists:housekeeping_tasks,id',
@@ -35,8 +34,6 @@ class UpdateStockInventoryRequest extends FormRequest
             'quantity.min' => 'จำนวนคงเหลือต้องไม่ติดลบ',
             'reorder_point.integer' => 'จุดสั่งซื้อต้องเป็นตัวเลขจำนวนเต็ม',
             'reorder_point.min' => 'จุดสั่งซื้อต้องไม่ติดลบ',
-            'max_stock.integer' => 'สต็อกสูงสุดต้องเป็นตัวเลขจำนวนเต็ม',
-            'max_stock.min' => 'สต็อกสูงสุดต้องไม่ติดลบ',
             'housekeeping_task_id.exists' => 'ไม่พบงานแม่บ้านที่ระบุ',
         ];
     }

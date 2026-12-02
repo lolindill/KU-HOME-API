@@ -12,8 +12,9 @@ use Carbon\Carbon;
  *    - คำนวณ carried_over (ยอดยกมา), received (รับเข้า), issued (เบิกจ่าย), remaining (คงเหลือ)
  *      จาก master stock และ stock_movements
  *    - เรียงลำดับตาม item_code (รหัสสินค้า)
- *    - คอลัมน์ จุดสั่งซื้อ/สต็อกสูงสุด/สเตตัส ถูกตัดออกจากรายงาน (2026-12-02)
- *      — reorder_point/max_stock/status ยังอยู่ที่ StockInventory สำหรับใช้ภายในระบบ
+ *    - คอลัมน์ จุดสั่งซื้อ/สเตตัส ถูกตัดออกจากรายงาน (2026-12-02)
+ *      — reorder_point/status ยังอยู่ที่ StockInventory สำหรับใช้ภายในระบบ
+ *    - column `max_stock` ถูก drop ออกจาก stock_inventories (2026-12-02)
  */
 class SuppliesReportData extends BaseReportData
 {

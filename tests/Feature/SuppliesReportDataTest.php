@@ -25,7 +25,6 @@ class SuppliesReportDataTest extends TestCase
             'quantity' => 150,
             'unit' => 'ขวด',
             'reorder_point' => 50,
-            'max_stock' => 500,
         ]);
 
         $stock2 = StockInventory::create([
@@ -35,7 +34,6 @@ class SuppliesReportDataTest extends TestCase
             'quantity' => 10,
             'unit' => 'ผืน',
             'reorder_point' => 20,
-            'max_stock' => 100,
         ]);
 
         // สร้าง movements:
@@ -113,7 +111,6 @@ class SuppliesReportDataTest extends TestCase
             'quantity' => 75,
             'unit' => 'ก้อน',
             'reorder_point' => 30,
-            'max_stock' => 200,
         ]);
 
         $response = $this->actingAs($admin, 'sanctum')->getJson(
