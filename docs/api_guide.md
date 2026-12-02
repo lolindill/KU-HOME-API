@@ -2422,6 +2422,7 @@ Preview a discount code and check live quota remaining without side effects (doe
     "type": "percent",
     "value": 50,
     "room_type_ids": null,
+    "room_type_values": null,
     "usable_from": "2026-09-01T00:00:00.000000Z",
     "usable_until": "2026-09-30T23:59:59.000000Z",
     "stay_from": "2026-09-01",
@@ -2468,7 +2469,8 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 
 > ⚠️ **Response shape ขึ้นกับ role (อัปเดต doc 01/12/26 — โค้ดเป็นแบบนี้ตั้งแต่ 07/09/26):**
 > - **`admin`** → `discount` = Discount object **เต็ม** (เหมือน `POST /discounts/validate`) และเห็นโค้ดที่ปิดใช้งานแล้วด้วย
-> - **role อื่นทุก role** → `discount` = **safe subset** 10 field เท่านั้น (ตัวอย่างด้านล่าง) — **ไม่มี** `room_type_ids`, `max_uses`, `max_uses_per_user`, `is_active`, `created_at`, `updated_at` · โค้ดที่ปิดใช้งาน (`is_active = false`) → **`404`** เหมือนไม่มีโค้ดนี้
+> - **role อื่นทุก role** → `discount` = **safe subset** 12 field เท่านั้น (ตัวอย่างด้านล่าง) — **ไม่มี** `max_uses`, `max_uses_per_user`, `is_active`, `created_at`, `updated_at` · โค้ดที่ปิดใช้งาน (`is_active = false`) → **`404`** เหมือนไม่มีโค้ดนี้
+> - 🎟️ **(02/12/26)** safe subset เพิ่ม `room_type_ids` + `room_type_values` — หน้าจองโชว์ได้ว่าประเภทห้องไหนใช้โค้ดได้และได้ส่วนลดเท่าไร
 > - ถ้า FE ต้องรู้โควตาคงเหลือหรือดูว่าโค้ดใช้ได้จริงไหม ให้ใช้ `POST /discounts/validate` แทน
 
 **Response `200` (non-admin — safe subset):**
@@ -2481,6 +2483,8 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
     "code": "SUPER50",
     "type": "percent",
     "value": 50,
+    "room_type_ids": null,
+    "room_type_values": null,
     "start_date": "2026-09-01T00:00:00.000000Z",
     "end_date": "2026-09-30T23:59:59.000000Z",
     "usable_from": "2026-09-01T00:00:00.000000Z",
@@ -2503,6 +2507,7 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
     "type": "percent",
     "value": 50,
     "room_type_ids": null,
+    "room_type_values": null,
     "usable_from": "2026-09-01T00:00:00.000000Z",
     "usable_until": "2026-09-30T23:59:59.000000Z",
     "stay_from": "2026-09-01",
@@ -2518,7 +2523,7 @@ Lookup discount information by code name (case-insensitive) or UUID without requ
 
 **Error responses:** `401` (Unauthenticated) · `404` (ไม่พบโค้ด — หรือโค้ดถูกปิดใช้งาน กรณีผู้เรียกไม่ใช่ admin): `{"status":"error","message":"ไม่พบโค้ดส่วนลด {code}"}`
 
-> 🎯 **`room_type_ids`** (เฉพาะ response ของ admin) — `null` = ใช้ได้ทุก room type · array ของ UUID = จำกัดเฉพาะ room type นั้น (eligibility ตรวจราย `booking_room` ตอน apply — รายละเอียดดูหัวข้อ Discount Management Endpoints)
+> 🎯 **`room_type_ids`** — `null` = ใช้ได้ทุก room type · array ของ UUID = จำกัดเฉพาะ room type นั้น (eligibility ตรวจราย `booking_room` ตอน apply — รายละเอียดดูหัวข้อ Discount Management Endpoints) · **`room_type_values`** (02/12/26) — `null` = โค้ดค่าเดียว (ใช้ `value`) · array = ค่าส่วนลดแยกตามประเภทห้อง (ดูหัวข้อ "ค่าส่วนลดแยกตามประเภทห้อง")
 
 ---
 
@@ -2652,8 +2657,9 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 |---|---|---|---|---|
 | `code` | string | ✅ required | optional | max 50 · ระบบแปลงเป็น **UPPERCASE** + trim ให้ · ซ้ำแบบไม่สนตัวพิมพ์ → `422` · PUT: rename ไม่ได้ถ้ามี redemption ผูกอยู่ (ดู Update rules ด้านล่าง) |
 | `type` | string | ✅ required | optional | `percent` \| `fixed` \| `set_room_price` |
-| `value` | integer (บาท / %) | ✅ required | **required เมื่อส่ง `type`** | `percent`: **1–100** · `fixed`: **≥ 1** (🎟️ 30/11/26) · `set_room_price`: **≥ 0** · PUT ที่ส่งแต่ `value` จะตรวจตาม type เดิมของโค้ด |
-| `room_type_ids` | array of uuid \| null | optional | optional | `null`/ไม่ส่ง = ทุก room type · ห้ามซ้ำ · ต้องมีอยู่จริง |
+| `value` | integer (บาท / %) \| null | ✅ required **ถ้าไม่ส่ง `room_type_values`** | ต้องส่ง `value` **หรือ** `room_type_values` เมื่อส่ง `type` | `percent`: **1–100** · `fixed`: **≥ 1** (🎟️ 30/11/26) · `set_room_price`: **≥ 0** · PUT ที่ส่งแต่ `value` จะตรวจตาม type เดิมของโค้ด · ห้ามส่งพร้อม `room_type_values` |
+| `room_type_ids` | array of uuid \| null | optional | optional | `null`/ไม่ส่ง = ทุก room type · ห้ามซ้ำ · ต้องมีอยู่จริง · **ห้ามส่งพร้อม `room_type_values`** (server derive ให้) |
+| `room_type_values` 🆕 | array of `{room_type_id, value}` \| null | optional | optional | (02/12/26) ค่าส่วนลด**แยกตามประเภทห้อง** — ≥ 1 แถว · `room_type_id` ต้องมีอยู่จริง ห้ามซ้ำ · `value` ใช้ช่วงเดียวกับ `value` ตาม `type` · ดูหัวข้อ "ค่าส่วนลดแยกตามประเภทห้อง" ด้านล่าง |
 | `usable_from` | datetime \| null | optional | optional | ช่วงเวลาที่**กดใช้โค้ด**ได้ |
 | `usable_until` | datetime \| null | optional | optional | ต้อง **หลัง** `usable_from` |
 | `stay_from` | date \| null | optional | optional | ช่วง**วันเข้าพัก** — ต้องส่งคู่กับ `stay_until` |
@@ -2684,6 +2690,82 @@ Removes the discount code from a `draft` booking, releases held redemption slots
 | `set_room_price` | `room_amount − min(value × คืน, room_amount)` = ตั้งราคาห้องต่อคืนเป็น `value` (ไม่ขยับราคาขึ้น) | value 800 → ค่าห้องเหลือ 1,600 ลด **800** |
 
 > 🌙 ห้องเขตรายเดือน (admin, ≥ 20 คืน): `percent`/`fixed` คิดจากค่าห้องที่ prorate แล้ว · `set_room_price` ชนะสูตรรายเดือน (net = `value × คืน`) — ดูหัวข้อ Pricing tier v2
+
+#### 🎟️ ค่าส่วนลดแยกตามประเภทห้อง — `room_type_values` (02/12/26)
+
+โค้ด 1 ตัวเลือกได้ **2 แบบ (เลือกได้แบบเดียว)** — ใช้ได้กับ**ทุก type**:
+
+| แบบ | ส่ง field | ผลที่ได้ |
+|---|---|---|
+| **A. ค่าเดียว** (เดิม) | `value` + `room_type_ids` (optional) | ทุกประเภทห้องที่ใช้โค้ดได้ ได้ค่าเท่ากัน |
+| **B. แยกตามประเภทห้อง** | `room_type_values` | แต่ละประเภทห้องได้ค่าของตัวเอง · `value` = `null` · `room_type_ids` = server derive จาก map |
+
+- `value` ในแต่ละแถวมีความหมายตาม `type` ของโค้ด: `percent` = % (1–100) · `fixed` = บาทที่ลดต่อห้อง (≥ 1) · `set_room_price` = ราคาต่อคืน (≥ 0)
+- แบบ B ใช้โค้ดได้**เฉพาะประเภทห้องที่อยู่ใน map** — ห้องประเภทอื่นในบิลเดียวกันไม่ได้ส่วนลดและไม่กินโควตา · บิลที่ไม่มีห้องประเภทใน map เลย → `422` เดิม
+- สูตรคิดส่วนลดรายห้องเหมือนตารางข้างบนทุกอย่าง แค่ใช้ค่าของประเภทห้องนั้นแทน `value`
+
+**Request — `POST /discounts`:**
+```json
+{
+  "code": "CORP2027",
+  "type": "percent",
+  "room_type_values": [
+    { "room_type_id": "<deluxe-uuid>", "value": 10 },
+    { "room_type_id": "<suite-uuid>",  "value": 20 }
+  ],
+  "stay_from": "2027-01-01",
+  "stay_until": "2027-03-31",
+  "max_uses": 50
+}
+```
+
+**Response `201`** (Discount object เต็ม):
+```json
+{
+  "status": "success",
+  "message": "สร้างโค้ดส่วนลดเรียบร้อยแล้ว",
+  "discount": {
+    "code": "CORP2027",
+    "type": "percent",
+    "value": null,
+    "room_type_ids": ["<deluxe-uuid>", "<suite-uuid>"],
+    "room_type_values": [
+      { "room_type_id": "<deluxe-uuid>", "value": 10 },
+      { "room_type_id": "<suite-uuid>",  "value": 20 }
+    ],
+    "...": "field อื่นเหมือนเดิม"
+  }
+}
+```
+
+**ตัวอย่างผลบนบิล** (ห้องละ 2 คืน · Deluxe 1,200 · Suite 2,000 · Standard 900 ไม่อยู่ใน map):
+
+| type ของโค้ด | Deluxe (2,400) | Suite (4,000) | Standard (1,800) |
+|---|---|---|---|
+| `percent` 10 / 20 | ลด 240 | ลด 800 | 0 |
+| `fixed` 300 / 500 | ลด 300 | ลด 500 | 0 |
+| `set_room_price` 800 / 1500 | ลด 800 | ลด 1,000 | 0 |
+
+→ โควตาใช้ **2 slot** (Deluxe + Suite)
+
+**`422` ที่เพิ่มขึ้น:**
+
+| กรณี | key ใน `errors` | ข้อความ |
+|---|---|---|
+| ไม่ส่งทั้ง `value` และ `room_type_values` (หรือ PUT ล้างทั้งคู่เป็น `null`) | `value` | ต้องระบุ value หรือ room_type_values อย่างใดอย่างหนึ่ง |
+| ส่ง `value` พร้อม `room_type_values` | `room_type_values` | ไม่สามารถส่ง value พร้อมกับ room_type_values ได้ |
+| ส่ง `room_type_ids` พร้อม `room_type_values` | `room_type_ids` | ไม่สามารถส่ง room_type_ids พร้อมกับ room_type_values ได้ |
+| PUT ส่ง `room_type_ids` อย่างเดียวให้โค้ดแบบ B | `room_type_ids` | โค้ดที่กำหนดค่าแยกตามประเภทห้อง ให้แก้ประเภทห้องผ่าน room_type_values |
+| PUT ส่ง `type` โดยไม่ส่ง `value`/`room_type_values` | `value` | เปลี่ยนประเภทส่วนลดต้องส่ง value หรือ room_type_values มาพร้อมกันเสมอ |
+| `room_type_values: []` | `room_type_values` | ต้องระบุอย่างน้อย 1 ประเภทห้อง |
+| ค่ารายแถวผิดช่วง เช่น percent 101 | `room_type_values.{i}.value` | ข้อความเดียวกับ `value` |
+| `room_type_id` ซ้ำ / ไม่มีอยู่จริง | `room_type_values.{i}.room_type_id` | validation มาตรฐาน |
+
+**PUT — สลับแบบ:**
+- ส่ง `room_type_values` → แทนที่ทั้งชุด (ไม่ merge) + เป็นแบบ B (`value` → `null`, `room_type_ids` derive ใหม่)
+- ส่ง `value` → เป็นแบบ A (`room_type_values` → `null`) · `room_type_ids` **คงเดิม** เว้นแต่ส่งมาใหม่
+- ไม่ส่งทั้งคู่ → คงแบบเดิม
+- ⚠️ แก้ค่าตอนมีบิล draft ถือโค้ดอยู่ → ยอดบิลนั้นเปลี่ยนตามตอน reprice ครั้งถัดไป (เหมือนแก้ `value`)
 
 > 🔍 **Lookup & Search:**
 > - `GET /discounts?code=SUMMER50` — กรองรายการตามชื่อโค้ดแบบ exact match (Admin only, case-insensitive)

@@ -1276,7 +1276,7 @@ class DiscountTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['value'])
-            ->assertJsonPath('errors.value.0', 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอ');
+            ->assertJsonPath('errors.value.0', 'เปลี่ยนประเภทส่วนลดต้องส่ง value หรือ room_type_values มาพร้อมกันเสมอ');
 
         // ส่ง type พร้อม value ที่ถูกต้อง → 200
         $response2 = $this->actingAs($admin, 'sanctum')
