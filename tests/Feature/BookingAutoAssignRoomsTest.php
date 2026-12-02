@@ -49,7 +49,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
 
     /**
      * 🏨 Seed topology 100 ห้อง (Superior, Deluxe, Suite) ชั้น 5-9 เหมือน RoomSeeder
-     * ชั้น 8 มี bed_type = 'king_size' ส่วนชั้นอื่นเป็น 'twin'
+     * 🛏️ Suite ({f}07, {f}18) = 'king_size' ทุกชั้น · ชั้น 8 = 'king_size' ทุกห้อง · ชั้นอื่น (non-Suite) = 'twin'
      */
     private function seedTopology(): void
     {
@@ -86,7 +86,8 @@ final class BookingAutoAssignRoomsTest extends TestCase
 
         $floors = [5, 6, 7, 8, 9];
         foreach ($floors as $floor) {
-            $bedType = $floor === 8 ? 'king_size' : 'twin';
+            // 🛏️ sync กับ RoomSeeder — Suite ({f}07, {f}18) king_size ทุกชั้น · ชั้น 8 king_size ทุกห้อง
+            $bedType = fn (string $type): string => ($type === 'Suite' || $floor === 8) ? 'king_size' : 'twin';
             $v1 = [
                 ['07', 'Suite',  'V1', 1, 0],
                 ['08', 'Deluxe', 'V1', 2, 0],
@@ -123,7 +124,7 @@ final class BookingAutoAssignRoomsTest extends TestCase
                     'floor' => $floor,
                     'side' => $r[2],
                     'pos' => $r[3],
-                    'bed_type' => $bedType,
+                    'bed_type' => $bedType($r[1]),
                 ]);
             }
         }

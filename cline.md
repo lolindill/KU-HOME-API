@@ -287,7 +287,7 @@ Image ── polymorphic (imageable_type + imageable_id) 🚧 DRAFT
 - **Status Field**: string (all lowercase), managed by `transitionStatusTo()` state machine
 - **Fillable**: room_type_id, room_number, status, builtin_extra_beds, status_updated_at, status_updated_by, **floor, side, pos, bed_type** (🏨 Phase 1, 13/07/26)
 - **Casts**: status_updated_at→datetime, builtin_extra_beds→integer (🌟 Fix 03/07/26)
-- **Topology** (🏨 Phase 1): `floor` (5-9), `side` (V1/V2A/V2B), `pos` (within side), `bed_type` (twin|king_size — king_size เฉพาะชั้น 8; 🌟 rename 27/08/26 เดิม double|twin)
+- **Topology** (🏨 Phase 1): `floor` (5-9), `side` (V1/V2A/V2B), `pos` (within side), `bed_type` (twin|king_size — king_size = ชั้น 8 ทุกห้อง + Suite ({f}07, {f}18) ทุกชั้น 🛏️ 02/12/26; 🌟 rename 27/08/26 เดิม double|twin)
 - **Relationships**: roomType (BelongsTo), bookingRooms (HasMany), housekeepingTasks (HasMany)
 
 #### RoomType (`app/Models/RoomType.php`)

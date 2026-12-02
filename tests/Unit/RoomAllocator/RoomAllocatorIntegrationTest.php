@@ -10,6 +10,7 @@ use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\RoomAllocator\RoomAllocator;
 use App\Services\RoomAllocator\Weights;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -79,7 +80,8 @@ final class RoomAllocatorIntegrationTest extends TestCase
 
         $floors = [5, 6, 7, 8, 9];
         foreach ($floors as $floor) {
-            $bedType = $floor === 8 ? 'king_size' : 'twin';
+            // 🛏️ sync กับ RoomSeeder — Suite ({f}07, {f}18) king_size ทุกชั้น · ชั้น 8 king_size ทุกห้อง
+            $bedType = fn (string $type): string => ($type === 'Suite' || $floor === 8) ? 'king_size' : 'twin';
             // room_number suffix (2 หลักท้าย) → prepend floor ตอนสร้าง
             $v1 = [
                 ['07', 'Suite',  'V1', 1, 0],
@@ -117,7 +119,7 @@ final class RoomAllocatorIntegrationTest extends TestCase
                     'floor' => $floor,
                     'side' => $r[2],
                     'pos' => $r[3],
-                    'bed_type' => $bedType,
+                    'bed_type' => $bedType($r[1]),
                 ]);
             }
         }
@@ -140,7 +142,7 @@ final class RoomAllocatorIntegrationTest extends TestCase
         if ($extraBeds > 0) {
             // 📊 (05/10/26) extra-bed รายคืน — flat map ทุกคืนของ stay [check_in, check_out)
             $byNight = [];
-            for ($d = \Carbon\Carbon::parse($checkIn)->startOfDay(); $d->lt(\Carbon\Carbon::parse($checkOut)->startOfDay()); $d->addDay()) {
+            for ($d = Carbon::parse($checkIn)->startOfDay(); $d->lt(Carbon::parse($checkOut)->startOfDay()); $d->addDay()) {
                 $byNight[$d->toDateString()] = $extraBeds;
             }
 

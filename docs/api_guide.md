@@ -825,7 +825,7 @@ Uses **state machine** — invalid transitions are rejected (see [Room State Mac
 - `check_in` (optional, date, ≥ today) — default: today
 - `check_out` (optional, date, > check_in) — default: tomorrow
 - `max_guests` (optional, integer, ≥ 1) — กรองเอาเฉพาะ room type ที่รองรับจำนวนแขก >= ค่าที่ส่ง (เทียบกับคอลัมน์ `max_guests` ของ room type)
-- `bed_type` (optional, in: `king_size`) — 🌟 (09/09/26) ส่ง `bed_type=king_size` เพื่อนับ availability เฉพาะ**ห้องเตียง king** (ชั้น 8) — ส่งค่าอื่น → `422`. ไม่ส่ง → พฤติกรรมเดิมทุกอย่าง
+- `bed_type` (optional, in: `king_size`) — 🌟 (09/09/26) ส่ง `bed_type=king_size` เพื่อนับ availability เฉพาะ**ห้องเตียง king** (ชั้น 8 ทุกห้อง + Suite ทุกชั้น 🛏️ 02/12/26) — ส่งค่าอื่น → `422`. ไม่ส่ง → พฤติกรรมเดิมทุกอย่าง
 - 🏨 `include_reserved` (optional, boolean) — (24/09/26) admin เท่านั้น — pool รวมห้องติด reserved period ของช่วง (ดูสัญญาเต็มหัวข้อ "Flag `include_reserved`" ด้านบน): `available_rooms` ถูกแทนด้วย extended pool + ฟิลด์ `sellable_rooms`/`reserved_rooms` + `search_criteria.include_reserved: true` · non-admin/anonymous ส่ง = เมยายีเงียบ ๆ (ไม่ 422) · maintenance period ถูกตัดเสมอ
 
 **Semantics:**
@@ -1400,7 +1400,7 @@ curl -s -H "Accept: application/json" \
 
 > 🌟 **Refactor (02/07/26)**: `check_in`/`check_out` moved from booking-level to **per-room** (`booking_rooms.*`). Each room can now have its own dates. To book multiple rooms with identical dates, set the same dates on each entry.  
 > 🌟 **Refactor (20/08/26)**: Guest names support `firstName` and `lastName` (or `first_name`/`last_name`), alongside optional `email` and `phone`.  
-> 🏨 **Phase 1**: `bed_preference` รองรับ `king_size` หรือ `null` (default: any) — เป็น hard constraint สำหรับ allocation algorithm (`king_size` = ห้องชั้น 8; 🌟 rename 27/08/26 เดิม `twin`)  
+> 🏨 **Phase 1**: `bed_preference` รองรับ `king_size` หรือ `null` (default: any) — เป็น hard constraint สำหรับ allocation algorithm (`king_size` = ชั้น 8 ทุกห้อง + Suite ทุกชั้น 🛏️ 02/12/26; 🌟 rename 27/08/26 เดิม `twin`)  
 > 👑 **(01/12/26)**: ขอ `king_size` เกินจำนวนห้อง king ที่ว่างของ room type ในช่วงนั้น → `422` (ทั้ง `POST /bookings`, `POST /bookings/{id}/rooms`, `PUT /bookings/{id}/rooms/{brId}`, `PUT /bookings/{id}/rooms`) — สูตรเดียวกับ `GET /availability?bed_type=king_size`  
 > 🕐 **(27/08/26)**: `early_checkin` และ `late_checkout` เปลี่ยนเป็น **integer (0–7 ชม.)** คิดราคาแบบรายชั่วโมง (ราคา = ชม. × rate/ชม., สูงสุด 7 ชม.).  
 > ⚠️ **Breaking Change**: การส่ง boolean `true`/`false` จะได้ `422 Unprocessable Content`. ค่า boolean บน booking_room response ถูกยกเลิก — ดูจาก `addon.early_hours` / `addon.late_hours` แทน  
@@ -1471,7 +1471,7 @@ curl -s -H "Accept: application/json" \
 | `booking_rooms.*.guests.*.email`            | nullable, string, email, max 255              |
 | `booking_rooms.*.guests.*.phone`            | nullable, string, max 50                      |
 | `booking_rooms.*.guests.*.nationality`      | nullable, string, max 100                     |
-| `booking_rooms.*.bed_preference`            | nullable, in: `king_size` (ห้องชั้น 8)        |
+| `booking_rooms.*.bed_preference`            | nullable, in: `king_size` (ห้อง king)         |
 | `booking_rooms.*.billing_address`           | nullable, string, max 255                     |
 | `booking_rooms.*.billing_comment`           | nullable, string, max 255                     |
 | `booking_rooms.*.addons.breakfast_enabled`  | nullable, boolean — 🍳 canonical (19/11/26)   |
@@ -1723,7 +1723,7 @@ curl -s -H "Accept: application/json" \
 | `addons.extra_bed` | nullable integer ≥ 0 (canonical 🛏️) |
 | `extra_beds` | nullable integer ≥ 0 (⚠️ legacy alias — canonical ชนะ) |
 | `guests.*` | เหมือน `POST /bookings` |
-| `bed_preference` | nullable `in:king_size` (ห้องชั้น 8) |
+| `bed_preference` | nullable `in:king_size` (ห้อง king) |
 | `billing_address` / `billing_comment` | nullable string ≤ 255 |
 | `addons.breakfast_enabled` | nullable boolean — 🍳 canonical (19/11/26) |
 | `addons.breakfast_code` | nullable string max 50 — เรทจาก global_rates |
