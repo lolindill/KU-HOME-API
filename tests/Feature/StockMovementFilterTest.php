@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\StockCategory;
 use App\Models\StockInventory;
 use App\Models\User;
 use Carbon\Carbon;
@@ -34,14 +35,14 @@ class StockMovementFilterTest extends TestCase
         $this->soap = StockInventory::create([
             'item_code' => 'SKU-SOAP',
             'item_name' => 'สบู่เหลว',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 0,
             'unit' => 'ขวด',
         ]);
         $this->towel = StockInventory::create([
             'item_code' => 'SKU-TOWEL',
             'item_name' => 'ผ้าเช็ดตัว',
-            'category' => 'Linen and Bedding',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Linen and Bedding'])->id,
             'quantity' => 0,
             'unit' => 'ผืน',
         ]);

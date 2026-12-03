@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\HousekeepingTask;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\StockCategory;
 use App\Models\StockInventory;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -86,6 +87,8 @@ class StockTest extends TestCase
 
     public function test_admin_and_staff_can_perform_full_crud_and_adjust(): void
     {
+        $amenities = StockCategory::factory()->create(['name' => 'Guest Amenities']);
+
         foreach (['admin', 'staff'] as $role) {
             $user = User::factory()->create(['role' => $role]);
             $this->actingAs($user, 'sanctum');
@@ -101,6 +104,8 @@ class StockTest extends TestCase
                 'notes' => 'โน้ตการทดสอบ',
             ]);
             $createRes->assertStatus(201);
+            $createRes->assertJsonPath('data.category', 'Guest Amenities');
+            $createRes->assertJsonPath('data.stock_category_id', $amenities->id);
             $stockId = $createRes->json('data.id');
 
             // READ (index & show)
@@ -194,25 +199,25 @@ class StockTest extends TestCase
 
         StockInventory::create([
             'item_name' => 'สบู่หมด',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 0,
             'reorder_point' => 5,
         ]);
         StockInventory::create([
             'item_name' => 'สบู่เหลือน้อย',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 3,
             'reorder_point' => 5,
         ]);
         StockInventory::create([
             'item_name' => 'สบู่พอดี',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 20,
             'reorder_point' => 5,
         ]);
         StockInventory::create([
             'item_name' => 'ผ้าปูที่นอน',
-            'category' => 'Linen and Bedding',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Linen and Bedding'])->id,
             'quantity' => 50,
             'reorder_point' => 10,
         ]);
