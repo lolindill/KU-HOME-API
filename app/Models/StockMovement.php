@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  *    บันทึกทุกการเพิ่ม/ลด quantity (delta, reason, housekeeping_task_id, user_id)
  *    เก็บประวัติย้อนหลัง 365 วัน (มี cleanup command app:cleanup-stock-movements)
+ *    🧺 (03/12/26) rotating: action / from_bucket / to_bucket / qty — consumable = null ทั้งหมด
+ *       delta ยังเป็นการเปลี่ยนของยอดรวมเสมอ (transfer ภายใน = 0)
  */
 class StockMovement extends Model
 {
@@ -25,10 +27,15 @@ class StockMovement extends Model
         'quantity_before',
         'quantity_after',
         'reason',
+        'action',
+        'from_bucket',
+        'to_bucket',
+        'qty',
         'notes',
     ];
 
     protected $casts = [
+        'qty' => 'integer',
         'delta' => 'integer',
         'quantity_before' => 'integer',
         'quantity_after' => 'integer',
