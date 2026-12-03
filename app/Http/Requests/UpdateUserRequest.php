@@ -51,7 +51,7 @@ class UpdateUserRequest extends FormRequest
             'title' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:255',
             'nationality' => 'nullable|string|max:255',
-            'role' => 'nullable|string|in:user,admin,staff,housekeeping,ku_member',
+            'role' => 'nullable|string|in:user,admin,staff,housekeeping,housekeeping_head,ku_member', // 🪪 (02/12/26) + หัวหน้าแม่บ้าน
         ];
     }
 

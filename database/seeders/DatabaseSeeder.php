@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             RoomSeeder::class,
             GlobalRateSeeder::class,
             DiscountSeeder::class,
+            OrganizationSeeder::class,
         ]);
     }
 }

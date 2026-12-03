@@ -27,14 +27,12 @@ class StockInventory extends Model
         'quantity',
         'unit',
         'reorder_point',
-        'max_stock',
         'notes',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
         'reorder_point' => 'integer',
-        'max_stock' => 'integer',
     ];
 
     protected $appends = [

@@ -12,7 +12,7 @@ use Illuminate\Database\Seeder;
  *   email    = {role}@kuhome.com
  *   password = password123  (เดียวกันหมด — จำง่ายสำหรับ local/dev)
  *
- * Roles: user, guest, ku_member, staff, admin, housekeeping, system
+ * Roles: user, guest, ku_member, staff, admin, housekeeping, housekeeping_head, system
  */
 class UserSeeder extends Seeder
 {
@@ -51,6 +51,12 @@ class UserSeeder extends Seeder
                 'name' => 'Nong Maid',
                 'email' => 'housekeeping@kuhome.com',
                 'role' => 'housekeeping',
+            ],
+            // 🪪 (02/12/26, housekeeping-head-verify): หัวหน้าแม่บ้าน — ตรวจรับ/ตีกลับงาน + assign + ทำงานแม่บ้านได้
+            [
+                'name' => 'Head Maid',
+                'email' => 'housekeeping_head@kuhome.com',
+                'role' => 'housekeeping_head',
             ],
             [
                 'name' => 'System Account',

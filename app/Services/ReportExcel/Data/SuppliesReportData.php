@@ -11,8 +11,10 @@ use Carbon\Carbon;
  *
  *    - คำนวณ carried_over (ยอดยกมา), received (รับเข้า), issued (เบิกจ่าย), remaining (คงเหลือ)
  *      จาก master stock และ stock_movements
- *    - แสดง item_code, category, reorder_point, max_stock
- *    - สถานะ: 'ปกติ' (ok) / 'สั่งซื้อ' (low หรือ out) ตาม spec template supplies-report
+ *    - เรียงลำดับตาม item_code (รหัสสินค้า)
+ *    - คอลัมน์ จุดสั่งซื้อ/สเตตัส ถูกตัดออกจากรายงาน (2026-12-02)
+ *      — reorder_point/status ยังอยู่ที่ StockInventory สำหรับใช้ภายในระบบ
+ *    - column `max_stock` ถูก drop ออกจาก stock_inventories (2026-12-02)
  */
 class SuppliesReportData extends BaseReportData
 {
@@ -40,7 +42,7 @@ class SuppliesReportData extends BaseReportData
             $query->where('category', $filters['category']);
         }
 
-        return $query->orderBy('item_name')
+        return $query->orderBy('item_code')
             ->get()
             ->map(function (StockInventory $item) use ($from, $to) {
                 $movements = $item->movements;
@@ -71,9 +73,6 @@ class SuppliesReportData extends BaseReportData
 
                 $remaining = (int) $item->quantity;
 
-                // สถานะตาม template options: ["ปกติ", "สั่งซื้อ"]
-                $statusText = $item->status === 'ok' ? 'ปกติ' : 'สั่งซื้อ';
-
                 return [
                     'item_code' => $item->item_code,
                     'category' => $item->category,
@@ -83,9 +82,6 @@ class SuppliesReportData extends BaseReportData
                     'received' => $received,
                     'issued' => $issued,
                     'remaining' => $remaining,
-                    'reorder_point' => $item->reorder_point,
-                    'max_stock' => $item->max_stock,
-                    'status' => $statusText,
                 ];
             });
     }

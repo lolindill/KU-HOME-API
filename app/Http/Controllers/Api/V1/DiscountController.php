@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class DiscountController extends Controller
 {
@@ -180,6 +181,9 @@ class DiscountController extends Controller
             'code' => $discount->code,
             'type' => $discount->type,
             'value' => $discount->value,
+            // 🎟️ (02/12/26) หน้าจองโชว์ได้ว่าประเภทห้องไหนใช้โค้ดได้/ได้ส่วนลดเท่าไร
+            'room_type_ids' => $discount->room_type_ids,
+            'room_type_values' => $discount->room_type_values,
             'start_date' => $discount->usable_from?->toISOString(),
             'end_date' => $discount->usable_until?->toISOString(),
             'usable_from' => $discount->usable_from,
@@ -214,23 +218,7 @@ class DiscountController extends Controller
                 },
             ],
             'type' => 'required|in:percent,fixed,set_room_price',
-            'value' => [
-                'required',
-                'integer',
-                'min:0',
-                function ($attribute, $value, $fail) use ($request) {
-                    if ($request->input('type') === 'percent' && ($value < 1 || $value > 100)) {
-                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100');
-                    }
-                    // 🎟️ (30/11/26 owner): fixed มูลค่า 0 = โค้ดที่ไม่ลดอะไรเลย → ต้อง ≥ 1 บาท
-                    //    (set_room_price ยังรับ 0 ได้ — ราคาห้อง 0 บาท/คืนมีความหมาย)
-                    if ($request->input('type') === 'fixed' && $value < 1) {
-                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท');
-                    }
-                },
-            ],
-            'room_type_ids' => 'nullable|array',
-            'room_type_ids.*' => 'uuid|exists:room_types,id|distinct',
+            ...$this->valueRules(fn () => $request->input('type')),
             'usable_from' => 'nullable|date',
             'usable_until' => 'nullable|date|after:usable_from',
             // 🛡️ (27/08/26): บังคับมาเป็นคู่เสมอ — isEligible() ตีความ half-set window เป็น "ไม่ eligible"
@@ -238,7 +226,9 @@ class DiscountController extends Controller
             'stay_until' => 'nullable|date|after_or_equal:stay_from|required_with:stay_from',
             'max_uses' => 'nullable|integer|min:1',
             'max_uses_per_user' => 'nullable|integer|min:1',
-        ]);
+        ], $this->valueMessages());
+
+        $validated = $this->resolveValueMode($validated, null);
 
         $discount = Discount::create($validated);
 
@@ -281,22 +271,7 @@ class DiscountController extends Controller
                 },
             ],
             'type' => 'sometimes|required|in:percent,fixed,set_room_price',
-            'value' => [
-                'required_with:type',
-                'integer',
-                'min:0',
-                function ($attribute, $value, $fail) use ($request, $discount) {
-                    $effectiveType = $request->input('type', $discount->type);
-                    if ($effectiveType === 'percent' && ($value < 1 || $value > 100)) {
-                        $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100');
-                    }
-                    if ($effectiveType === 'fixed' && $value < 1) {
-                        $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท');
-                    }
-                },
-            ],
-            'room_type_ids' => 'nullable|array',
-            'room_type_ids.*' => 'uuid|exists:room_types,id|distinct',
+            ...$this->valueRules(fn () => $request->input('type', $discount->type)),
             'usable_from' => 'nullable|date',
             'usable_until' => 'nullable|date|after:usable_from',
             // 🛡️ (27/08/26): บังคับมาเป็นคู่เสมอ — isEligible() ตีความ half-set window เป็น "ไม่ eligible"
@@ -304,9 +279,9 @@ class DiscountController extends Controller
             'stay_until' => 'nullable|date|after_or_equal:stay_from|required_with:stay_from',
             'max_uses' => 'nullable|integer|min:1',
             'max_uses_per_user' => 'nullable|integer|min:1',
-        ], [
-            'value.required_with' => 'เปลี่ยนประเภทส่วนลดต้องส่ง value มาพร้อมกันเสมอ',
-        ]);
+        ], $this->valueMessages());
+
+        $validated = $this->resolveValueMode($validated, $discount);
 
         $discount->update($validated);
 
@@ -315,6 +290,120 @@ class DiscountController extends Controller
             'message' => 'แก้ไขโค้ดส่วนลดเรียบร้อยแล้ว',
             'discount' => $discount->fresh(),
         ], 200);
+    }
+
+    /**
+     * 🎟️ (02/12/26) rules ของค่าส่วนลด — ใช้ร่วม store/update
+     *    `value` (แบบ A) และ `room_type_values.*.value` (แบบ B) ใช้ช่วงค่าตาม type เดียวกัน
+     *
+     * @param  \Closure(): ?string  $typeResolver  type ที่มีผลหลังบันทึก (update = ส่งมาใหม่ หรือของเดิม)
+     */
+    private function valueRules(\Closure $typeResolver): array
+    {
+        $range = function ($attribute, $value, $fail) use ($typeResolver) {
+            if (! is_numeric($value)) {
+                return; // ให้ rule integer รายงานเอง
+            }
+            $type = $typeResolver();
+            $value = (int) $value;
+            if ($type === 'percent' && ($value < 1 || $value > 100)) {
+                $fail('สำหรับประเภท percent ค่าส่วนลดต้องอยู่ระหว่าง 1 ถึง 100');
+            }
+            // 🎟️ (30/11/26 owner): fixed มูลค่า 0 = โค้ดที่ไม่ลดอะไรเลย → ต้อง ≥ 1 บาท
+            //    (set_room_price ยังรับ 0 ได้ — ราคาห้อง 0 บาท/คืนมีความหมาย)
+            if ($type === 'fixed' && $value < 1) {
+                $fail('สำหรับประเภท fixed ค่าส่วนลดต้องอย่างน้อย 1 บาท');
+            }
+        };
+
+        return [
+            'value' => ['nullable', 'integer', 'min:0', $range],
+            'room_type_ids' => 'nullable|array',
+            'room_type_ids.*' => 'uuid|exists:room_types,id|distinct',
+            'room_type_values' => 'nullable|array|min:1',
+            'room_type_values.*' => 'required|array',
+            'room_type_values.*.room_type_id' => 'required|uuid|distinct:ignore_case|exists:room_types,id',
+            'room_type_values.*.value' => ['required', 'integer', 'min:0', $range],
+        ];
+    }
+
+    private function valueMessages(): array
+    {
+        return [
+            'room_type_values.min' => 'ต้องระบุอย่างน้อย 1 ประเภทห้อง',
+        ];
+    }
+
+    /**
+     * 🎟️ (02/12/26) ตัดสินแบบของโค้ดหลังบันทึก — แบบ A (`value` ค่าเดียว) หรือ แบบ B (`room_type_values`)
+     *
+     *    - ส่ง room_type_values → แบบ B: value = null · room_type_ids derive จาก map (ห้ามส่ง value/room_type_ids มาด้วย)
+     *    - ส่ง value → แบบ A: room_type_values = null · room_type_ids คงเดิมเว้นแต่ส่งมาใหม่
+     *    - ไม่ส่งทั้งคู่ (update) → คงแบบเดิม · แบบ B ห้ามส่ง room_type_ids ลอย ๆ
+     *    - ส่ง type (update) → ต้องส่ง value หรือ room_type_values มาด้วย เพราะความหมายของค่าเปลี่ยนตาม type
+     *
+     * @throws ValidationException
+     */
+    private function resolveValueMode(array $validated, ?Discount $current): array
+    {
+        $newValues = $validated['room_type_values'] ?? null;
+        $newValue = $validated['value'] ?? null;
+        $sendsIds = ($validated['room_type_ids'] ?? null) !== null;
+
+        if ($newValues !== null && $newValue !== null) {
+            throw ValidationException::withMessages([
+                'room_type_values' => 'ไม่สามารถส่ง value พร้อมกับ room_type_values ได้',
+            ]);
+        }
+
+        if ($current !== null && array_key_exists('type', $validated) && $newValues === null && $newValue === null) {
+            throw ValidationException::withMessages([
+                'value' => 'เปลี่ยนประเภทส่วนลดต้องส่ง value หรือ room_type_values มาพร้อมกันเสมอ',
+            ]);
+        }
+
+        if ($newValues !== null) {
+            if ($sendsIds) {
+                throw ValidationException::withMessages([
+                    'room_type_ids' => 'ไม่สามารถส่ง room_type_ids พร้อมกับ room_type_values ได้',
+                ]);
+            }
+
+            $rows = array_map(fn ($row) => [
+                'room_type_id' => strtolower((string) $row['room_type_id']),
+                'value' => (int) $row['value'],
+            ], array_values($newValues));
+
+            $validated['room_type_values'] = $rows;
+            $validated['room_type_ids'] = array_column($rows, 'room_type_id');
+            $validated['value'] = null;
+
+            return $validated;
+        }
+
+        if ($newValue !== null) {
+            $validated['room_type_values'] = null;
+
+            return $validated;
+        }
+
+        // ไม่ได้ส่งค่าใหม่ทั้งคู่ — สถานะสุดท้าย = ของเดิม เว้นแต่ส่ง null มาล้าง
+        $finalValues = array_key_exists('room_type_values', $validated) ? null : $current?->room_type_values;
+        $finalValue = array_key_exists('value', $validated) ? null : $current?->value;
+
+        if ($finalValues === null && $finalValue === null) {
+            throw ValidationException::withMessages([
+                'value' => 'ต้องระบุ value หรือ room_type_values อย่างใดอย่างหนึ่ง',
+            ]);
+        }
+
+        if ($finalValues !== null && array_key_exists('room_type_ids', $validated)) {
+            throw ValidationException::withMessages([
+                'room_type_ids' => 'โค้ดที่กำหนดค่าแยกตามประเภทห้อง ให้แก้ประเภทห้องผ่าน room_type_values',
+            ]);
+        }
+
+        return $validated;
     }
 
     /**

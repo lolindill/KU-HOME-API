@@ -371,6 +371,7 @@ class BookingController extends Controller
                 $requestedByType[$rtId][] = [
                     'check_in' => $roomRequest['check_in'],
                     'check_out' => $roomRequest['check_out'],
+                    'king' => ($roomRequest['bed_preference'] ?? null) === 'king_size',
                 ];
             }
 
@@ -402,6 +403,14 @@ class BookingController extends Controller
 
                     if (($existingBooked + $batchOverlapping) > $totalRooms) {
                         throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
+                    }
+
+                    // 👑 (01/12/26) ห้องที่ขอ king → ตรวจ pool ห้อง king เพิ่ม (นับ king ใน batch ที่ overlap)
+                    if ($checkReq['king']) {
+                        $batchKingOverlapping = count(array_filter($requests, fn ($o) => $o['king']
+                            && Carbon::parse($o['check_in']) < $checkOut
+                            && Carbon::parse($o['check_out']) > $checkIn));
+                        $this->assertKingCapacity($rtId, $checkIn, $checkOut, $request, $batchKingOverlapping);
                     }
                 }
             }
@@ -849,6 +858,23 @@ class BookingController extends Controller
                         }
                     }
 
+                    // 👑 (01/12/26) king guard — BR ที่ยังไม่ assign ห้องและ final = king
+                    //    ตรวจเมื่อ shape เปลี่ยน หรือเพิ่งเปลี่ยนมาขอ king (ห้องที่ assign แล้วยึดห้องจริงอยู่ ไม่ต้องตรวจ)
+                    $effectivePref = array_key_exists('bed_preference', $validated)
+                        ? $validated['bed_preference']
+                        : $bookingRoom->bed_preference;
+                    if ($effectivePref === 'king_size' && $bookingRoom->room_id === null
+                        && ($shapeChanged || array_key_exists('bed_preference', $dirtyFields))) {
+                        $this->assertKingCapacity(
+                            $effectiveTypeId,
+                            Carbon::parse($effectiveCheckIn),
+                            Carbon::parse($effectiveCheckOut),
+                            $request,
+                            1, // ห้องที่กำลังแก้ไขตัวเอง
+                            [$bookingRoom->id]
+                        );
+                    }
+
                     if (! empty($dirtyFields)) {
                         $bookingRoom->update($dirtyFields);
                     }
@@ -878,13 +904,11 @@ class BookingController extends Controller
                         $existingAddon,
                         $targetMaxExtraBeds
                     );
-                    // 🛏️ tier-endpoints-v2: addon cap ในโหมด 2 ตรวจสอบ extra_beds_by_night รายคืน ≤ max_extra_beds tier ใหม่
-                    if ($postPayment && ! $isCheckedIn && $targetMaxExtraBeds !== null) {
-                        foreach ($extraBedsByNight as $night => $qty) {
-                            if ($qty > $targetMaxExtraBeds) {
-                                throw new \Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$targetMaxExtraBeds} ต่อคืน)", 422);
-                            }
-                        }
+                    // 🛏️ tier-endpoints-v2: map เดิมที่ถูกคงไว้ต้องไม่เกิน max_extra_beds ของ tier ปลายทาง
+                    //    (01/12/26) ขยายจากโหมด 2 อย่างเดียว → ทุกโหมดที่เปลี่ยน type ได้ (draft ด้วย)
+                    //    checked_in เปลี่ยน type ไม่ได้ — ข้ามเพื่อไม่ block การแก้ addon กลางพักของบิลเก่า
+                    if (! $isCheckedIn) {
+                        AddonPricing::assertWithinExtraBedCap($extraBedsByNight, $targetMaxExtraBeds);
                     }
                     [$earlyHours, $lateHours] = AddonPricing::resolveEarlyLate($addonInput, $existingAddon);
 
@@ -1264,6 +1288,45 @@ class BookingController extends Controller
                     }
                 }
 
+                // 👑 (01/12/26) king guard จาก final state ของทั้ง batch
+                //    king (final) = ยังไม่ assign + bed_preference final = king · หรือ assign ลงห้อง king แล้ว
+                //    ตรวจเฉพาะแถวที่ยังไม่ assign ที่ shape เปลี่ยน หรือเพิ่งเปลี่ยนมาขอ king
+                $isKingFinal = function (array $u): bool {
+                    $model = $u['model'];
+                    if ($model->room_id !== null) {
+                        return $model->room?->bed_type === 'king_size';
+                    }
+                    $pref = array_key_exists('bed_preference', $u['request'])
+                        ? $u['request']['bed_preference']
+                        : $model->bed_preference;
+
+                    return $pref === 'king_size';
+                };
+
+                foreach ($updates as $u) {
+                    if ($u['model']->room_id !== null || ! $isKingFinal($u)) {
+                        continue;
+                    }
+                    if (! $u['shape_changed'] && ! array_key_exists('bed_preference', $u['dirty_fields'])) {
+                        continue;
+                    }
+
+                    $checkIn = Carbon::parse($u['check_in']);
+                    $checkOut = Carbon::parse($u['check_out']);
+
+                    $batchKingOverlapping = 0;
+                    foreach ($updates as $other) {
+                        if ($other['type_id'] !== $u['type_id'] || ! $isKingFinal($other)) {
+                            continue;
+                        }
+                        if (Carbon::parse($other['check_in']) < $checkOut && Carbon::parse($other['check_out']) > $checkIn) {
+                            $batchKingOverlapping++;
+                        }
+                    }
+
+                    $this->assertKingCapacity($u['type_id'], $checkIn, $checkOut, $request, $batchKingOverlapping, $batchIds);
+                }
+
                 // 🌟 Apply + reprice รายห้อง — addons normalize ผ่าน AddonPricing จุดเดียว (05/10/26):
                 //    ใช้ค่าใหม่ถ้าส่งมา ไม่งั้นคงค่าเดิมจากแถว Addon · ราคาคิดใน reprice()
                 //    🧾 (16/11/26): ถ้าทั้ง batch แก้แค่ billing_comment / billing_address (หรือฟิลด์ที่ไม่กระทบราคา)
@@ -1295,12 +1358,15 @@ class BookingController extends Controller
                     $effectiveRoomRequest = $roomRequest;
                     $effectiveRoomRequest['check_in'] = $u['check_in'];
                     $effectiveRoomRequest['check_out'] = $u['check_out'];
+                    $batchMaxExtraBeds = RoomType::findOrFail($u['type_id'])->max_extra_beds;
                     $extraBedsByNight = AddonPricing::resolveExtraBedsByNight(
                         $effectiveRoomRequest,
                         $addonInput,
                         $existingAddon,
-                        RoomType::findOrFail($u['type_id'])->max_extra_beds
+                        $batchMaxExtraBeds
                     );
+                    // 🛏️ (01/12/26) map เดิมที่ถูกคงไว้ต้องไม่เกินเพดานของ type ปลายทาง (เปลี่ยน type ใน batch)
+                    AddonPricing::assertWithinExtraBedCap($extraBedsByNight, $batchMaxExtraBeds);
                     [$earlyHours, $lateHours] = AddonPricing::resolveEarlyLate($addonInput, $existingAddon);
 
                     $addonData = [
@@ -1635,6 +1701,7 @@ class BookingController extends Controller
                 $requestedByType[$rtId][] = [
                     'check_in' => $roomRequest['check_in'],
                     'check_out' => $roomRequest['check_out'],
+                    'king' => ($roomRequest['bed_preference'] ?? null) === 'king_size',
                 ];
             }
 
@@ -1668,6 +1735,14 @@ class BookingController extends Controller
 
                     if (($existingBooked + $batchOverlapping) > $totalRooms) {
                         throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
+                    }
+
+                    // 👑 (01/12/26) ห้องที่ขอ king → ตรวจ pool ห้อง king เพิ่ม (นับ king ใน batch ที่ overlap)
+                    if ($checkReq['king']) {
+                        $batchKingOverlapping = count(array_filter($requests, fn ($o) => $o['king']
+                            && Carbon::parse($o['check_in']) < $checkOut
+                            && Carbon::parse($o['check_out']) > $checkIn));
+                        $this->assertKingCapacity($rtId, $checkIn, $checkOut, $request, $batchKingOverlapping);
                     }
                 }
             }
@@ -1995,6 +2070,46 @@ class BookingController extends Controller
                 fn ($q) => $q->freeOfPeriod($checkIn, $checkOut, RoomStatePeriod::KIND_RESERVED)
             )
             ->count();
+    }
+
+    /**
+     * 👑 (01/12/26) King-size capacity guard — ตรวจห้องเตียง king ตอนจอง/แก้ห้อง
+     *
+     *    เดิมเช็คแค่ตาม room_type → ขอ king เกินจำนวนห้อง king ได้ 201 แล้วไปพังตอน auto-assign
+     *    (allocator บังคับ bed_preference เป็น hard constraint) หลังลูกค้าจ่ายเงินแล้ว
+     *    semantics เดียวกับ GET /availability?bed_type=king_size (RoomController) ทุกประการ:
+     *    - denominator = ห้อง bed_type=king_size ของประเภทนั้น · ตัด maintenance เสมอ · reserved ตัด เว้น admin+flag
+     *    - occupied = BR holdingSlot ที่ overlap และ (ขอ king + ยังไม่ assign) หรือ (assign ลงห้อง king แล้ว)
+     *    ใช้คู่กับ check ราย room_type เดิม (ไม่แทนที่) — ทั้งสองผ่าน = จัดห้องได้แน่นอน
+     *    (BR ไม่ระบุเตียงลงห้องไหนก็ได้)
+     */
+    private function assertKingCapacity(string $typeId, $checkIn, $checkOut, Request $request, int $batchKingOverlapping, array $excludeIds = []): void
+    {
+        $kingTotal = Room::where('room_type_id', $typeId)
+            ->where('bed_type', 'king_size')
+            ->freeOfPeriod($checkIn, $checkOut, RoomStatePeriod::KIND_MAINTENANCE)
+            ->when(
+                ! IncludeReservedGate::enabled($request),
+                fn ($q) => $q->freeOfPeriod($checkIn, $checkOut, RoomStatePeriod::KIND_RESERVED)
+            )
+            ->count();
+
+        $kingHeld = BookingRoom::where('room_type_id', $typeId)
+            ->holdingSlot()
+            ->where('check_in', '<', $checkOut)
+            ->where('check_out', '>', $checkIn)
+            ->when(! empty($excludeIds), fn ($q) => $q->whereNotIn('id', $excludeIds))
+            ->where(function ($inner) {
+                $inner->where(fn ($sub) => $sub
+                    ->where('bed_preference', 'king_size')
+                    ->whereNull('room_id'))
+                    ->orWhereHas('room', fn ($room) => $room->where('bed_type', 'king_size'));
+            })
+            ->count();
+
+        if (($kingHeld + $batchKingOverlapping) > $kingTotal) {
+            throw new \Exception('ขออภัย ห้องเตียงคิงไซส์ (king_size) ของประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว — เลือกแบบไม่ระบุเตียง หรือเปลี่ยนวัน/ประเภทห้องได้ค่ะ', 422);
+        }
     }
 
     /**

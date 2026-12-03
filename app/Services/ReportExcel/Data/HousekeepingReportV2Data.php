@@ -64,7 +64,8 @@ class HousekeepingReportV2Data extends BaseReportData
 
         $tasks = HousekeepingTask::query()
             ->whereDate('scheduled_for', $date)
-            ->whereIn('status', ['accepted', 'in_progress', 'done'])
+            // 🪪 (02/12/26) รวม pending_verification/rejected — งานที่ส่งตรวจ/โดนตีกลับยังเป็นงานวันนี้
+            ->whereIn('status', ['accepted', 'in_progress', 'pending_verification', 'rejected', 'done'])
             ->get()
             ->groupBy('room_id');
 

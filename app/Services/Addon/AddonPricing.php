@@ -164,7 +164,7 @@ class AddonPricing
      * (หัวห้อง) → คงค่าเดิมจากแถว addon
      *
      * @param  array  $roomRequest  หนึ่ง entry ของ booking_rooms[] (มี check_in/check_out effective)
-     * @param  int|null  $maxPerNight  room_types.max_extra_beds (null = ไม่จำกัด)
+     * @param  int  $maxPerNight  room_types.max_extra_beds (NOT NULL — 0 = ไม่มีเตียงเสริม · 01/12/26)
      * @return array<string,int> map คืน (YYYY-MM-DD) → qty — [] = ไม่มีเตียงเสริม
      *
      * @throws Exception 422 — คีย์นอกช่วง [check_in, check_out) / qty เกิน max / qty ติดลบ
@@ -173,7 +173,7 @@ class AddonPricing
         array $roomRequest,
         ?array $addonInput,
         ?Addon $existing = null,
-        ?int $maxPerNight = null
+        int $maxPerNight = 0
     ): array {
         // ช่วงคืนของ stay — effective dates ที่ caller ส่งมาแล้ว (half-open เหมือน availability)
         $in = Carbon::parse($roomRequest['check_in'])->startOfDay();
@@ -183,13 +183,18 @@ class AddonPricing
             $validNights[$d->toDateString()] = true;
         }
 
-        $resolve = function ($raw) use ($validNights, $maxPerNight, $in, $out): array {
+        // 🛏️ (01/12/26) เพดานรายคืน — ใช้ร่วมทั้ง legacy int และ canonical map
+        //    (เดิม legacy int ข้ามการตรวจ cap — ส่ง extra_bed: 3 บน type max 0 ผ่านได้)
+        $assertCap = fn (int $qty, string $night) => self::assertWithinExtraBedCap([$night => $qty], $maxPerNight);
+
+        $resolve = function ($raw) use ($validNights, $assertCap, $in, $out): array {
             if (! is_array($raw)) {
                 // legacy int → flat map ทุกคืนของ stay (คงยอดเงินเดิม qty × เรท × คืน)
                 $qty = (int) $raw;
                 if ($qty <= 0) {
                     return [];
                 }
+                $assertCap($qty, (string) array_key_first($validNights));
                 $map = [];
                 foreach (array_keys($validNights) as $night) {
                     $map[$night] = $qty;
@@ -214,9 +219,7 @@ class AddonPricing
                 if ($qty === 0) {
                     continue;
                 }
-                if ($maxPerNight !== null && $qty > $maxPerNight) {
-                    throw new Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$maxPerNight} ต่อคืน)", 422);
-                }
+                $assertCap($qty, (string) $night);
                 $map[(string) $night] = $qty;
             }
 
@@ -246,6 +249,27 @@ class AddonPricing
         }
 
         return $existing?->extra_beds_by_night ?? [];
+    }
+
+    /**
+     * 🛏️ (01/12/26) ตรวจ map เตียงเสริม (ที่อาจคงค่าเดิมจากแถว addon) เทียบเพดานของ type ปลายทาง
+     *    — ใช้ตอนแก้ห้องที่เปลี่ยน room_type_id ได้ (map เดิมไม่ผ่าน resolve ซ้ำ)
+     *
+     * @param  array<string,int>  $byNight
+     *
+     * @throws Exception 422 — qty คืนใดเกิน max_extra_beds (0 = ไม่รองรับเตียงเสริม)
+     */
+    public static function assertWithinExtraBedCap(array $byNight, int $maxPerNight): void
+    {
+        foreach ($byNight as $night => $qty) {
+            if ((int) $qty <= $maxPerNight) {
+                continue;
+            }
+            if ($maxPerNight === 0) {
+                throw new Exception('ห้องประเภทนี้ไม่รองรับเตียงเสริม', 422);
+            }
+            throw new Exception("จำนวนเตียงเสริมคืน {$night} เกินขีดสุดของประเภทห้อง (สูงสุด {$maxPerNight} ต่อคืน)", 422);
+        }
     }
 
     /**

@@ -249,13 +249,22 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::put('/discounts/{id}', [DiscountController::class, 'update'])->where('id', '[0-9a-f\-]{36}');
         Route::patch('/discounts/{id}/toggle', [DiscountController::class, 'toggleActive'])->where('id', '[0-9a-f\-]{36}');
 
-        // 🧹 Dashboard / Housekeeping — Admin endpoints (Fix S-B4)
+        // 🧹 Dashboard / Housekeeping — สร้างงาน + assign (admin เท่านั้น — Fix S-B4)
+        //    🪪 (02/12/26, housekeeping-head-verify · แก้มติวันเดียวกัน: head ตรวจอย่างเดียว —
+        //    PUT assign กลับมาอยู่กลุ่ม admin เดิม) · GET listTasks ยังอยู่กลุ่ม
+        //    role:admin,housekeeping_head ด้านล่าง (head เห็น list เพื่อหางานรอตรวจ)
         Route::prefix('dashboard')->group(function () {
-            Route::get('/tasks', [DashboardController::class, 'listTasks']);
             Route::post('/tasks', [DashboardController::class, 'createTask']);
             Route::put('/tasks/{id}/assign', [DashboardController::class, 'assignTask'])
                 ->where('id', '[0-9a-f\-]{36}');
         });
+    });
+
+    // 🧹 Dashboard / Housekeeping — ดูรายการงานทั้งหมด (admin + หัวหน้าแม่บ้าน)
+    //    🪪 (02/12/26, housekeeping-head-verify) — ยกมาจากกลุ่ม role:admin เดิม (URL คงเดิม)
+    //    head ตรวจอย่างเดียว (มติแก้ 02/12/26) — ได้แค่ list + verify/reject + ดูรูปหลักฐาน
+    Route::middleware('role:admin,housekeeping_head')->prefix('dashboard')->group(function () {
+        Route::get('/tasks', [DashboardController::class, 'listTasks']);
     });
 
     // ============================================
@@ -371,32 +380,54 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     });
 
     // 📊 Reports — 2 ใบแม่บ้าน (admin+staff+housekeeping)
+    //    🪪 (02/12/26) head ตรวจอย่างเดียว — ไม่ได้สิทธิ์รายงาน (แก้มติเดิมที่ให้สืบทอด housekeeping)
     Route::middleware('role:admin,staff,housekeeping')->prefix('reports')->group(function () {
         Route::get('/housekeeping/export', [ReportController::class, 'housekeeping'])->middleware('throttle:10,1');
         Route::get('/housekeeping-v2/export', [ReportController::class, 'housekeepingV2'])->middleware('throttle:10,1');
     });
 
     // 🧹 Dashboard / Housekeeping — Shared endpoints (admin OR housekeeping)
-    //    CheckRole middleware: 'role:admin,housekeeping' = OR semantics (เข้าได้ทั้งสอง role)
+    //    CheckRole middleware: 'role:a,b' = OR semantics (เข้าได้ทุก role ใน list)
     //    อยู่ใต้ prefix('v1') + auth:sanctum อยู่แล้ว จึงใช้ prefix('dashboard') ต่อ
+    //    🪪 (02/12/26) PATCH status รับเฉพาะ in_progress|pending_verification — done ผ่าน verify เท่านั้น
+    //    · head ตรวจอย่างเดียว (มติแก้ 02/12/26) — ไม่อยู่ในกลุ่มนี้ ยกเว้น GET photos ด้านล่าง
     Route::middleware('role:admin,housekeeping')->prefix('dashboard')->group(function () {
         Route::get('/tasks/unassigned', [DashboardController::class, 'unassignedTasks']);
         Route::post('/tasks/{id}/accept', [DashboardController::class, 'acceptTask'])
             ->where('id', '[0-9a-f\-]{36}');
         Route::patch('/tasks/{id}/status', [DashboardController::class, 'updateStatus'])
             ->where('id', '[0-9a-f\-]{36}');
-        // 🖼️ (14/10/26, REQ-048): รูปภาพงานแม่บ้าน 4 หมวด (before/after/forgotten_item/damage)
+        // 🖼️ (14/10/26, REQ-048): อัปโหลดรูปงานแม่บ้าน 4 หมวด — admin+housekeeping เท่านั้น
+        //    (head ตรวจอย่างเดียว — ไม่อัปโหลด)
         Route::post('/tasks/{id}/photos', [DashboardController::class, 'uploadPhoto'])
             ->where('id', '[0-9a-f\-]{36}');
+    });
+
+    // 🖼️ ดูรูปงานแม่บ้าน (02/12/26) — แยกออกจากกลุ่ม shared เพราะ head ตรวจอย่างเดียว
+    //    แต่ต้องเห็นหลักฐาน before/after (housekeeping ยังดูได้เฉพาะงานตัวเอง — gate ใน controller)
+    Route::middleware('role:admin,housekeeping,housekeeping_head')->prefix('dashboard')->group(function () {
         Route::get('/tasks/{id}/photos', [DashboardController::class, 'listPhotos'])
             ->where('id', '[0-9a-f\-]{36}');
     });
 
+    // 🧹 ตรวจรับ/ตีกลับงานแม่บ้าน (02/12/26, housekeeping-head-verify)
+    //    pending_verification → done (verify) / rejected (reject + verification_note)
+    //    ตรวจได้โดย: หัวหน้าแม่บ้าน + admin + staff (มติ owner) — แม่บ้านทั่วไป 403
+    //    verify ผ่าน → hook ห้อง → available ยิงที่นี่เท่านั้น (ย้ายจาก PATCH status เดิม)
+    Route::middleware('role:admin,staff,housekeeping_head')->prefix('dashboard')->group(function () {
+        Route::post('/tasks/{id}/verify', [DashboardController::class, 'verifyTask'])
+            ->where('id', '[0-9a-f\-]{36}');
+        Route::post('/tasks/{id}/reject', [DashboardController::class, 'rejectTask'])
+            ->where('id', '[0-9a-f\-]{36}');
+    });
+
     // 📦 Stock Inventories (REQ-051/052)
-    //    - อ่าน: admin, staff, housekeeping
+    //    - อ่าน: admin, staff, housekeeping (head ตรวจอย่างเดียว — ไม่ได้สิทธิ์ stock 02/12/26)
     //    - เขียน: admin, staff เท่านั้น (housekeeping 403)
     Route::middleware('role:admin,staff,housekeeping')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);
+        // 📊 (02/12/26) movement log ทุกรายการ + filter สำหรับ dashboard — วางก่อน /stock/{id}
+        Route::get('/stock/movements', [StockController::class, 'allMovements']);
         Route::get('/stock/{id}', [StockController::class, 'show'])->where('id', '[0-9a-f\-]{36}');
         Route::get('/stock/{id}/movements', [StockController::class, 'movements'])->where('id', '[0-9a-f\-]{36}');
     });

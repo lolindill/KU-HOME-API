@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdjustStockInventoryRequest;
+use App\Http\Requests\ListStockMovementsRequest;
 use App\Http\Requests\StoreStockInventoryRequest;
 use App\Http\Requests\UpdateStockInventoryRequest;
 use App\Models\StockInventory;
+use App\Models\StockMovement;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +28,7 @@ use Illuminate\Support\Facades\Log;
 class StockController extends Controller
 {
     /**
-     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping
+     * 🛡️ ตรวจสอบสิทธิ์สำหรับอ่าน: admin, staff, housekeeping (head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
      */
     private function authorizeRead(Request $request): void
     {
@@ -132,7 +136,6 @@ class StockController extends Controller
                 'quantity' => $initialQuantity,
                 'unit' => $validated['unit'] ?? 'unit',
                 'reorder_point' => (int) ($validated['reorder_point'] ?? 0),
-                'max_stock' => isset($validated['max_stock']) ? (int) $validated['max_stock'] : null,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -188,7 +191,7 @@ class StockController extends Controller
             }
 
             $updateData = [];
-            foreach (['item_code', 'item_name', 'category', 'unit', 'reorder_point', 'max_stock', 'notes'] as $field) {
+            foreach (['item_code', 'item_name', 'category', 'unit', 'reorder_point', 'notes'] as $field) {
                 if (array_key_exists($field, $validated)) {
                     $updateData[$field] = $validated[$field];
                 }
@@ -279,22 +282,142 @@ class StockController extends Controller
 
     /**
      * 📜 ประวัติการเคลื่อนไหวสต๊อกของรายการนี้
+     *    (02/12/26) รับ filter ชุดเดียวกับ allMovements — ไม่ paginate (คง shape เดิม) + แนบ summary
      */
-    public function movements(Request $request, string $id): JsonResponse
+    public function movements(ListStockMovementsRequest $request, string $id): JsonResponse
     {
         $this->authorizeRead($request);
 
         $item = StockInventory::withTrashed()->findOrFail($id);
+        $filters = $request->validated();
 
-        $movements = $item->movements()
-            ->with(['user', 'housekeepingTask'])
-            ->orderBy('created_at', 'desc')
-            ->get();
+        $query = $this->applyMovementFilters($item->movements()->getQuery(), $filters);
+
+        $summary = $this->movementSummary($query);
+
+        $movements = $this->applyMovementSort($query->with(['user', 'housekeepingTask']), $filters)->get();
 
         return response()->json([
             'status' => 'success',
             'data' => $movements,
             'movements' => $movements,
+            'summary' => $summary,
         ]);
+    }
+
+    /**
+     * 📊 ประวัติการเคลื่อนไหวสต๊อกทุกรายการ — สำหรับ dashboard (02/12/26)
+     *    filter: date_from/date_to · type in|out · reason · user_id · housekeeping_task_id
+     *            · stock_inventory_id · category · search (ชื่อ/รหัสสินค้า/เหตุผล/หมายเหตุ)
+     *    paginate (per_page default 20, max 100) + summary รวมทั้งชุดที่ผ่าน filter (ไม่ใช่แค่หน้านี้)
+     *    รวม movement ของสินค้าที่ถูก soft delete ด้วย (audit trail)
+     */
+    public function allMovements(ListStockMovementsRequest $request): JsonResponse
+    {
+        $this->authorizeRead($request);
+
+        $filters = $request->validated();
+
+        $query = $this->applyMovementFilters(StockMovement::query(), $filters);
+
+        if (! empty($filters['stock_inventory_id'])) {
+            $query->where('stock_inventory_id', $filters['stock_inventory_id']);
+        }
+
+        if (! empty($filters['category']) && ! in_array($filters['category'], ['ทั้งหมด', 'all'], true)) {
+            $query->whereHas('stockInventory', fn ($q) => $q->where('category', $filters['category']));
+        }
+
+        if (! empty($filters['search'])) {
+            $search = trim($filters['search']);
+            $query->where(function ($q) use ($search) {
+                $q->where('reason', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%")
+                    ->orWhereHas('stockInventory', function ($sq) use ($search) {
+                        $sq->where('item_name', 'like', "%{$search}%")
+                            ->orWhere('item_code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $summary = $this->movementSummary($query);
+
+        $page = $this->applyMovementSort(
+            $query->with(['stockInventory', 'user', 'housekeepingTask']),
+            $filters
+        )->paginate((int) ($filters['per_page'] ?? 20));
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $page->items(),
+            'movements' => $page->items(),
+            'summary' => $summary,
+            'pagination' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * 🔍 filter ร่วมของ movement log (ใช้ทั้ง per-item และ all)
+     */
+    private function applyMovementFilters(Builder $query, array $filters): Builder
+    {
+        if (! empty($filters['date_from'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['date_from'])->startOfDay());
+        }
+
+        if (! empty($filters['date_to'])) {
+            $query->where('created_at', '<=', Carbon::parse($filters['date_to'])->endOfDay());
+        }
+
+        if (($filters['type'] ?? null) === 'in') {
+            $query->where('delta', '>', 0);
+        } elseif (($filters['type'] ?? null) === 'out') {
+            $query->where('delta', '<', 0);
+        }
+
+        if (! empty($filters['reason'])) {
+            $query->where('reason', $filters['reason']);
+        }
+
+        if (! empty($filters['user_id'])) {
+            $query->where('user_id', $filters['user_id']);
+        }
+
+        if (! empty($filters['housekeeping_task_id'])) {
+            $query->where('housekeeping_task_id', $filters['housekeeping_task_id']);
+        }
+
+        return $query;
+    }
+
+    /**
+     * ↕️ เรียงตามเวลา (default ใหม่ → เก่า) · id เป็นตัวตัดสินเมื่อเวลาเท่ากัน
+     */
+    private function applyMovementSort(Builder $query, array $filters): Builder
+    {
+        $direction = ($filters['sort'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+
+        return $query->orderBy('created_at', $direction)->orderBy('id', $direction);
+    }
+
+    /**
+     * 🧮 สรุปยอดรับเข้า/เบิกออกของชุดที่ผ่าน filter (คำนวณใน DB — ไม่โหลด row)
+     */
+    private function movementSummary(Builder $query): array
+    {
+        $received = (int) (clone $query)->where('delta', '>', 0)->sum('delta');
+        $issued = (int) abs((int) (clone $query)->where('delta', '<', 0)->sum('delta'));
+
+        return [
+            'count' => (clone $query)->count(),
+            'received' => $received,
+            'issued' => $issued,
+            'net' => $received - $issued,
+        ];
     }
 }

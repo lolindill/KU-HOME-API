@@ -14,12 +14,11 @@ class StoreRoomTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'             => 'required|string|max:255',
-            'name_th'             => 'required|string|max:255',
-            'max_guests'          => 'required|integer|min:1',
-            'extra_bed_enabled'   => 'nullable|boolean',
-            'max_extra_beds'      => 'nullable|integer|min:0',
-            'extra_bed_price'     => 'nullable|integer|min:0',
+            'name_en' => 'required|string|max:255',
+            'name_th' => 'required|string|max:255',
+            'max_guests' => 'required|integer|min:1',
+            'max_extra_beds' => 'sometimes|integer|min:0', // 🛏️ 0 = ไม่มีเตียงเสริม (NOT NULL — 01/12/26)
+            'extra_bed_price' => 'nullable|integer|min:0',
         ];
     }
 }

@@ -17,15 +17,24 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * 🧹 Housekeeping Dashboard Controller (Phase A refactor — 15/07/26)
+ * 🧹 Housekeeping Dashboard Controller (Phase A refactor — 15/07/26 · 🪪 verification 2026-12-02)
  *
  *    Endpoint map:
- *      GET    /dashboard/tasks               (admin)        — listTasks (+ filter ?status=&type=)
+ *      GET    /dashboard/tasks               (admin|head)   — listTasks (+ filter ?status=&type=)
  *      POST   /dashboard/tasks               (admin)        — createTask (manual: daily/monthly/group/pre_checkin)
  *      PUT    /dashboard/tasks/{id}/assign   (admin)        — assignTask (skip accepted)
  *      GET    /dashboard/tasks/unassigned    (admin|hk)     — unassignedTasks
  *      POST   /dashboard/tasks/{id}/accept   (admin|hk)     — acceptTask
- *      PATCH  /dashboard/tasks/{id}/status   (admin|hk)     — updateStatus (by task_id)
+ *      PATCH  /dashboard/tasks/{id}/status   (admin|hk)     — updateStatus (by task_id — in_progress|pending_verification เท่านั้น)
+ *      POST   /dashboard/tasks/{id}/verify   (admin|staff|head) — verifyTask — pending_verification → done + room → available
+ *      POST   /dashboard/tasks/{id}/reject   (admin|staff|head) — rejectTask — pending_verification → rejected (+verification_note)
+ *      POST   /dashboard/tasks/{id}/photos   (admin|hk)     — uploadPhoto
+ *      GET    /dashboard/tasks/{id}/photos   (admin|hk|head) — listPhotos (head ดูหลักฐานเพื่อตรวจ)
+ *
+ *    🪪 (2026-12-02, housekeeping-head-verify): แม่บ้านกดเสร็จ → งานเข้า pending_verification
+ *    — "done" ต้องผ่านการตรวจรับเสมอ (head + admin + staff) · hook ห้อง → available ย้ายมาอยู่
+ *    ที่ verifyTask · role `housekeeping_head` = **ตรวจอย่างเดียว** (มติแก้ 02/12/26 — ถอด
+ *    assign + สิทธิ์แม่บ้านทั้งหมดแล้ว) เหลือแค่ list + verify/reject + ดูรูปหลักฐาน
  *
  *    Fix S-B2: updateStatus ใช้ task_id แทน room_id (กันสับสนเมื่อมีหลาย task/ห้อง)
  *    Fix S-B4: แยก routes admin vs housekeeper + defense-in-depth role check ในทุก method
@@ -43,8 +52,8 @@ class DashboardController extends Controller
     public function listTasks(Request $request)
     {
         $user = $request->user();
-        if (! $user || $user->role !== 'admin') {
-            return $this->forbidden('ต้องเป็นแอดมินเท่านั้นถึงจะดูรายการงานทั้งหมดได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping_head'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมินหรือหัวหน้าแม่บ้านถึงจะดูรายการงานทั้งหมดได้');
         }
 
         $query = HousekeepingTask::with(['room.roomType', 'assignee']);
@@ -83,8 +92,9 @@ class DashboardController extends Controller
             DB::beginTransaction();
 
             // Fix S-B2: กัน duplicate active task ในห้องเดียวกัน
+            //    🪪 (02/12/26) งานรอตรวจ (pending_verification) / โดนตีกลับ (rejected) ยังกิน slot ด้วย
             $activeExists = HousekeepingTask::where('room_id', $validated['room_id'])
-                ->whereIn('status', ['unassigned', 'accepted', 'in_progress'])
+                ->whereIn('status', HousekeepingTask::ACTIVE_STATUSES)
                 ->exists();
             if ($activeExists) {
                 throw new \Exception('ห้องนี้มีงานที่กำลังดำเนินการอยู่แล้ว กรุณาปิดงานเดิมก่อนสร้างใหม่', 422);
@@ -125,6 +135,8 @@ class DashboardController extends Controller
 
     /**
      * Admin assign housekeeper ให้ task — skip accepted (status=accepted ตรงๆ)
+     * 🪪 (02/12/26) head ตรวจอย่างเดียว — assign เป็นของ admin ล้วน (แก้มติเดิม)
+     * re-assign งานโดนตีกลับ (rejected→accepted) ทำได้ผ่านทางนี้เช่นกัน
      */
     public function assignTask(AssignTaskRequest $request, $id)
     {
@@ -173,7 +185,7 @@ class DashboardController extends Controller
     }
 
     // ============================================
-    // 🧹 Shared endpoints — admin OR housekeeping
+    // 🧹 Shared endpoints — admin OR housekeeping (head ตรวจอย่างเดียว — ไม่อยู่กลุ่มนี้)
     // ============================================
 
     /**
@@ -255,7 +267,8 @@ class DashboardController extends Controller
 
     /**
      * อัปเดต status ของ task — ใช้ task_id (Fix S-B2) ไม่ใช่ room_id
-     * ถ้า status=done → เปลี่ยนสถานะห้อง → available ผ่าน state machine
+     * 🪪 (02/12/26, housekeeping-head-verify): รับเฉพาะ in_progress | pending_verification เท่านั้น
+     *    — "done" ถูกถอดออกจากเส้นนี้ทุก role (ปิด bypass) ต้องผ่าน POST .../verify เสมอ
      */
     public function updateStatus(Request $request, $id)
     {
@@ -265,7 +278,7 @@ class DashboardController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => 'nullable|required_without_all:cleaning_check_1,cleaning_check_2,cleaning_check_3|in:in_progress,done',
+            'status' => 'nullable|required_without_all:cleaning_check_1,cleaning_check_2,cleaning_check_3|in:in_progress,pending_verification',
             'cleaning_check_1' => 'nullable|boolean',
             'cleaning_check_2' => 'nullable|boolean',
             'cleaning_check_3' => 'nullable|boolean',
@@ -275,7 +288,7 @@ class DashboardController extends Controller
             // Fix S-B2: ใช้ task_id แทน room_id — ไม่มี first() ที่จะเลือกผิด
             $task = HousekeepingTask::with(['room.roomType', 'assignee'])->findOrFail($id);
 
-            // แม่บ้านอัปเดตสถานะได้เฉพาะงานที่ได้รับมอบหมายเท่านั้น (คนอื่น 403)
+            // แม่บ้านอัปเดตสถานะได้เฉพาะงานที่ได้รับมอบหมายเท่านั้น (head = สิทธิ์ระดับ admin ไม่ติด own-task)
             if ($user->role === 'housekeeping' && $task->assigned_to !== $user->id) {
                 return $this->forbidden('ไม่มีสิทธิ์อัปเดตสถานะสำหรับงานนี้');
             }
@@ -301,17 +314,7 @@ class DashboardController extends Controller
             if ($status !== null) {
                 // Fix L3 (เขียนใหม่): guard done→* อยู่ใน transitionStatus() แล้ว — ทำงานจริง
                 $task->transitionStatus($status);
-
-                // ถ้างาน done → เปลี่ยนสถานะห้อง → available เฉพาะสถานะห้องที่พร้อมกลับมาว่าง (ไม่เปลี่ยนห้อง occupied)
-                if ($status === 'done' && $task->room_id) {
-                    $room = Room::findOrFail($task->room_id);
-                    if (in_array($room->status, ['checkout_makeup', 'dirty', 'prep_checkin'], true)) {
-                        $room->transitionStatusTo('available', $user->id);
-                        $roomStatus = $room->status;
-                    } else {
-                        $roomStatus = $room->status;
-                    }
-                }
+                // 🪪 ห้องยังไม่กลับ available — รอตรวจรับผ่าน (verifyTask) ก่อน
             }
 
             DB::commit();
@@ -320,8 +323,8 @@ class DashboardController extends Controller
                 'status' => 'success',
                 'message' => $status === null
                     ? 'บันทึก checklist เรียบร้อย'
-                    : ($status === 'done'
-                        ? 'งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้ว'
+                    : ($status === 'pending_verification'
+                        ? 'ส่งงานเข้าสู่การตรวจรับเรียบร้อยแล้ว รอหัวหน้าแม่บ้านตรวจสอบ'
                         : 'เริ่มทำงานแล้ว'),
                 'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
                 'new_room_status' => $roomStatus,
@@ -346,6 +349,132 @@ class DashboardController extends Controller
                 'message' => $statusCode === 422
                     ? $e->getMessage()
                     : 'เกิดข้อผิดพลาดในการอัปเดตสถานะ กรุณาลองใหม่',
+            ], $statusCode);
+        }
+    }
+
+    /**
+     * 🪪 (02/12/26, housekeeping-head-verify) ตรวจรับงานแม่บ้าน — pending_verification → done
+     * hook ห้อง → available ย้ายมาจาก updateStatus เดิม: เปลี่ยนเฉพาะห้องที่พร้อมกลับมาว่าง
+     * (checkout_makeup / dirty / prep_checkin — ไม่แตะห้อง occupied)
+     * POST /api/v1/dashboard/tasks/{id}/verify (housekeeping_head + admin + staff)
+     */
+    public function verifyTask(Request $request, $id)
+    {
+        $user = $request->user();
+        if (! $user || ! in_array($user->role, ['admin', 'staff', 'housekeeping_head'], true)) {
+            return $this->forbidden('ต้องเป็นหัวหน้าแม่บ้าน แอดมิน หรือพนักงานถึงจะตรวจรับงานได้');
+        }
+
+        try {
+            $task = HousekeepingTask::with(['room.roomType', 'assignee'])->findOrFail($id);
+
+            DB::beginTransaction();
+
+            // เซ็ตผลตรวจก่อน transition — transitionStatus() save รวมทุก attribute ให้แล้ว
+            $task->verified_by = $user->id;
+            $task->verified_at = now();
+            $task->transitionStatus('done');
+
+            // งานตรวจผ่าน → เปลี่ยนสถานะห้อง → available เฉพาะสถานะห้องที่พร้อมกลับมาว่าง (ไม่เปลี่ยนห้อง occupied)
+            $roomStatus = $task->room->status ?? 'unknown';
+            if ($task->room_id) {
+                $room = Room::findOrFail($task->room_id);
+                if (in_array($room->status, ['checkout_makeup', 'dirty', 'prep_checkin'], true)) {
+                    $room->transitionStatusTo('available', $user->id);
+                }
+                $roomStatus = $room->status;
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => $roomStatus === 'available'
+                    ? 'ตรวจรับงานเรียบร้อยแล้ว ห้องพร้อมให้บริการ'
+                    : 'ตรวจรับงานเรียบร้อยแล้ว',
+                'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
+                'new_room_status' => $roomStatus,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
+            ], 404);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Verify task failed: '.$e->getMessage());
+            $statusCode = $e->getCode();
+            $statusCode = ($statusCode >= 400 && $statusCode <= 599) ? $statusCode : 400;
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $statusCode === 422
+                    ? $e->getMessage()
+                    : 'เกิดข้อผิดพลาดในการตรวจรับงาน กรุณาลองใหม่',
+            ], $statusCode);
+        }
+    }
+
+    /**
+     * 🪪 (02/12/26, housekeeping-head-verify) ตีกลับงานแม่บ้าน — pending_verification → rejected
+     * เหตุผลบังคับ (verification_note) — แม่บ้านรับงานกลับเองได้ (rejected → accepted/in_progress)
+     * ห้องคงสถานะเดิม (ยังไม่กลับ available)
+     * POST /api/v1/dashboard/tasks/{id}/reject (housekeeping_head + admin + staff)
+     */
+    public function rejectTask(Request $request, $id)
+    {
+        $user = $request->user();
+        if (! $user || ! in_array($user->role, ['admin', 'staff', 'housekeeping_head'], true)) {
+            return $this->forbidden('ต้องเป็นหัวหน้าแม่บ้าน แอดมิน หรือพนักงานถึงจะตีกลับงานได้');
+        }
+
+        $validated = $request->validate([
+            'verification_note' => 'required|string|max:1000',
+        ]);
+
+        try {
+            $task = HousekeepingTask::with(['room.roomType', 'assignee'])->findOrFail($id);
+
+            DB::beginTransaction();
+
+            $task->verification_note = $validated['verification_note'];
+            $task->transitionStatus('rejected');
+
+            $roomStatus = $task->room->status ?? 'unknown';
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'ตีกลับงานเรียบร้อยแล้ว รอแม่บ้านแก้ไขและส่งตรวจใหม่',
+                'task' => $this->serializeTask($task->fresh(['room.roomType', 'assignee'])),
+                'new_room_status' => $roomStatus,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'ไม่พบงานที่ระบุในระบบ',
+            ], 404);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Reject task failed: '.$e->getMessage());
+            $statusCode = $e->getCode();
+            $statusCode = ($statusCode >= 400 && $statusCode <= 599) ? $statusCode : 400;
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $statusCode === 422
+                    ? $e->getMessage()
+                    : 'เกิดข้อผิดพลาดในการตีกลับงาน กรุณาลองใหม่',
             ], $statusCode);
         }
     }
@@ -483,8 +612,8 @@ class DashboardController extends Controller
     public function listPhotos(Request $request, string $id)
     {
         $user = $request->user();
-        if (! $user || ! in_array($user->role, ['admin', 'housekeeping'], true)) {
-            return $this->forbidden('ต้องเป็นแอดมินหรือแม่บ้านถึงจะดูรูปภาพได้');
+        if (! $user || ! in_array($user->role, ['admin', 'housekeeping', 'housekeeping_head'], true)) {
+            return $this->forbidden('ต้องเป็นแอดมิน หัวหน้าแม่บ้าน หรือแม่บ้านถึงจะดูรูปภาพได้');
         }
 
         $task = HousekeepingTask::find($id);
@@ -495,7 +624,7 @@ class DashboardController extends Controller
             ], 404);
         }
 
-        // แม่บ้านดูได้เฉพาะ task ตัวเอง (admin ดูได้ทั้งหมด)
+        // แม่บ้านดูได้เฉพาะ task ตัวเอง (admin / หัวหน้าแม่บ้าน ดูได้ทั้งหมด — ตรวจงานต้องเห็นหลักฐาน)
         if ($user->role === 'housekeeping' && $task->assigned_to !== $user->id) {
             return $this->forbidden('ไม่มีสิทธิ์ดูรูปภาพของงานนี้');
         }
@@ -559,6 +688,10 @@ class DashboardController extends Controller
             'requested_at' => Carbon::parse($task->created_at)->format('Y-m-d H:i'),
             'accepted_at' => $task->accepted_at?->format('Y-m-d H:i'),
             'completed_at' => $task->completed_at?->format('Y-m-d H:i'),
+            // 🪪 (02/12/26) ผลตรวจรับ — เต็มเมื่อ verify ผ่าน / verification_note = เหตุผลตอนโดนตีกลับ
+            'verified_by' => $task->verified_by,
+            'verified_at' => $task->verified_at?->format('Y-m-d H:i'),
+            'verification_note' => $task->verification_note,
         ];
     }
 
