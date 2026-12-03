@@ -3767,7 +3767,9 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 
 **Response `200`:** `{ "status": "success", "message": "...", "task": { Task object } }`
 
-**Errors:** `403` แม่บ้านรับงานที่ถูกมอบให้คนอื่นแล้ว · `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `unassigned`
+🪪 **(02/12/26)** งาน `rejected` (โดนตีกลับ) รับกลับได้ด้วย endpoint นี้ (`rejected → accepted`) — แม่บ้านรับกลับได้เฉพาะงานที่ `assigned_to` = ตัวเอง
+
+**Errors:** `403` แม่บ้านรับงานที่ถูกมอบให้คนอื่นแล้ว · `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `unassigned` หรือ `rejected`
 
 ---
 
@@ -3778,26 +3780,73 @@ Records a completed payment (เงินสดหน้าเคาน์เต
 **Request Body:**
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `status` | string | เมื่อไม่ส่ง checklist | `in_progress` \| `done` |
+| `status` | string | เมื่อไม่ส่ง checklist | `in_progress` \| `pending_verification` — 🪪 (02/12/26) **`done` ถูกถอด** (ส่งมา → `422`) งานจะ `done` ได้ผ่าน `POST .../verify` เท่านั้น |
 | `cleaning_check_1` | boolean | ❌ | checklist ข้อ 1 (ห้องน้ำ) |
 | `cleaning_check_2` | boolean | ❌ | checklist ข้อ 2 (เครื่องนอน/ผ้า) |
 | `cleaning_check_3` | boolean | ❌ | checklist ข้อ 3 (พื้น + ขยะ) |
 
 > ส่ง checklist ล้วน (ไม่มี `status`) = บันทึกประกอบเท่านั้น ไม่เปลี่ยนสถานะงาน — รายละเอียดดูหัวข้อ "5. Housekeeping Task Checklist Tick"
 
-เมื่อ `status: "done"` → ห้องที่อยู่สถานะ `checkout_makeup` / `dirty` / `prep_checkin` จะถูกเปลี่ยนเป็น `available` อัตโนมัติ (ห้อง `occupied` คงเดิม)
+เมื่อ `status: "pending_verification"` (แม่บ้านส่งตรวจ) → บันทึก `completed_at` · **ห้องยังไม่เปลี่ยนสถานะ** — ห้องกลับ `available` ตอนตรวจรับผ่าน (`POST .../verify`) · งาน `rejected` ส่ง `in_progress` เพื่อรับกลับมาแก้ได้
 
 **Response `200`:**
 ```json
 {
   "status": "success",
-  "message": "งานเสร็จเรียบร้อย! ห้องพร้อมให้บริการแล้ว",
-  "task": { "task_id": "task-uuid", "task_status": "done", "...": "Task object" },
+  "message": "ส่งงานเข้าสู่การตรวจรับเรียบร้อยแล้ว รอหัวหน้าแม่บ้านตรวจสอบ",
+  "task": { "task_id": "task-uuid", "task_status": "pending_verification", "...": "Task object" },
+  "new_room_status": "checkout_makeup"
+}
+```
+> `message` ตาม `status`: `in_progress` → `"เริ่มทำงานแล้ว"` · ไม่ส่ง `status` → `"บันทึก checklist เรียบร้อย"`
+
+**Errors:** `403` ไม่ใช่งานของแม่บ้านคนนี้ · `404` ไม่พบงาน · `422` transition ไม่ถูกต้อง (เช่นแก้งาน `done`) หรือ validation (รวมส่ง `status: "done"`)
+
+---
+
+### POST `/dashboard/tasks/{id}/verify` — ตรวจรับงาน 🪪 (02/12/26)
+
+🔒 **Admin, Staff, Housekeeping Head** (`housekeeping` → `403`)
+
+ไม่มี body — งานต้องอยู่สถานะ `pending_verification` → `done` + set `verified_by` (ผู้เรียก) / `verified_at` · ห้องที่อยู่สถานะ `checkout_makeup` / `dirty` / `prep_checkin` เปลี่ยนเป็น `available` อัตโนมัติ (ห้อง `occupied` คงเดิม)
+
+**Response `200`:**
+```json
+{
+  "status": "success",
+  "message": "ตรวจรับงานเรียบร้อยแล้ว ห้องพร้อมให้บริการ",
+  "task": { "task_id": "task-uuid", "task_status": "done", "verified_by": "user-uuid", "verified_at": "2026-12-02 14:10", "...": "Task object" },
   "new_room_status": "available"
 }
 ```
+> ห้องไม่ได้เปลี่ยนเป็น `available` (เช่น `occupied`) → `message` = `"ตรวจรับงานเรียบร้อยแล้ว"`
 
-**Errors:** `403` ไม่ใช่งานของแม่บ้านคนนี้ · `404` ไม่พบงาน · `422` transition ไม่ถูกต้อง (เช่นแก้งาน `done`) หรือ validation
+**Errors:** `403` role ไม่มีสิทธิ์ · `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `pending_verification`
+
+---
+
+### POST `/dashboard/tasks/{id}/reject` — ตีกลับงาน 🪪 (02/12/26)
+
+🔒 **Admin, Staff, Housekeeping Head** (`housekeeping` → `403`)
+
+**Request Body:**
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `verification_note` | string | ✅ | เหตุผลที่ตีกลับ ≤ 1000 ตัวอักษร |
+
+งานต้องอยู่สถานะ `pending_verification` → `rejected` · ห้องคงสถานะเดิม · แม่บ้านรับงานกลับผ่าน `POST .../accept` หรือ `PATCH .../status` (`in_progress`) แล้วส่งตรวจใหม่ — `verified_by` / `verified_at` / `verification_note` ถูกล้างอัตโนมัติตอนส่งตรวจใหม่
+
+**Response `200`:**
+```json
+{
+  "status": "success",
+  "message": "ตีกลับงานเรียบร้อยแล้ว รอแม่บ้านแก้ไขและส่งตรวจใหม่",
+  "task": { "task_id": "task-uuid", "task_status": "rejected", "verification_note": "ห้องน้ำยังไม่สะอาด", "...": "Task object" },
+  "new_room_status": "checkout_makeup"
+}
+```
+
+**Errors:** `403` role ไม่มีสิทธิ์ · `404` ไม่พบงาน · `422` งานไม่ได้อยู่สถานะ `pending_verification` หรือไม่ส่ง `verification_note`
 
 ---
 
@@ -4553,8 +4602,8 @@ Accept: application/json
   - `cleaning_check_1`: nullable boolean — ตรวจความสะอาดข้อ 1 (ค่าเริ่มต้น: ทำความสะอาดห้องน้ำ)
   - `cleaning_check_2`: nullable boolean — ตรวจความสะอาดข้อ 2 (ค่าเริ่มต้น: เครื่องนอน/ผ้า)
   - `cleaning_check_3`: nullable boolean — ตรวจความสะอาดข้อ 3 (ค่าเริ่มต้น: พื้น + ขยะ)
-  - `status`: nullable string (`in_progress`, `done`) — **เป็น optional เมื่อมีการส่ง checklist ข้อใดข้อหนึ่งมาด้วย** (`required_without_all:cleaning_check_1,cleaning_check_2,cleaning_check_3`)
-- **พฤติกรรม:** การส่งเฉพาะ checklist (tick ล้วน) ถือเป็น **การบันทึกข้อมูลประกอบการทำงาน ไม่จำเป็นต้องเปลี่ยนสถานะงานเป็น `done`** (ไม่บังคับผูกกับ state machine)
+  - `status`: nullable string (`in_progress`, `pending_verification` — 🪪 02/12/26 `done` ถูกถอด ใช้ `POST .../verify` แทน) — **เป็น optional เมื่อมีการส่ง checklist ข้อใดข้อหนึ่งมาด้วย** (`required_without_all:cleaning_check_1,cleaning_check_2,cleaning_check_3`)
+- **พฤติกรรม:** การส่งเฉพาะ checklist (tick ล้วน) ถือเป็น **การบันทึกข้อมูลประกอบการทำงาน ไม่จำเป็นต้องเปลี่ยนสถานะงาน** (ไม่บังคับผูกกับ state machine)
 
 ---
 
