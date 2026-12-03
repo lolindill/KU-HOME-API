@@ -60,6 +60,13 @@ class StockController extends Controller
     {
         $this->authorizeRead($request);
 
+        $request->validate([
+            'category' => ['nullable', 'string', 'max:100'],
+            'category_id' => ['nullable', 'uuid'],
+        ], [
+            'category_id.uuid' => 'category_id ต้องเป็น UUID',
+        ]);
+
         $query = StockInventory::query();
 
         // 🔍 ค้นหาตามคำค้น (search)
@@ -72,10 +79,8 @@ class StockController extends Controller
             });
         }
 
-        // 🏷️ กรองตามหมวดหมู่ (category)
-        if ($request->filled('category') && ! in_array($request->category, ['ทั้งหมด', 'all'], true)) {
-            $query->where('category', $request->category);
-        }
+        // 🏷️ กรองตามหมวดหมู่ — category_id (uuid) และ/หรือ category (ชื่อ ไม่สนตัวพิมพ์)
+        $query->inCategory($request->query('category_id'), $request->query('category'));
 
         // 🧺 กรองตามประเภท (kind: consumable | rotating)
         if ($request->filled('kind') && in_array($request->kind, StockInventory::KINDS, true)) {
@@ -137,12 +142,13 @@ class StockController extends Controller
         $initialQuantity = (int) ($validated['quantity'] ?? 0);
         $kind = $validated['kind'] ?? StockInventory::KIND_CONSUMABLE;
         $isRotating = $kind === StockInventory::KIND_ROTATING;
+        $categoryId = $request->resolvedStockCategoryId();
 
-        $item = DB::transaction(function () use ($validated, $initialQuantity, $kind, $isRotating, $user) {
+        $item = DB::transaction(function () use ($validated, $initialQuantity, $kind, $isRotating, $categoryId, $user) {
             $stock = StockInventory::create([
                 'item_code' => $validated['item_code'] ?? null,
                 'item_name' => $validated['item_name'],
-                'category' => $validated['category'] ?? null,
+                'stock_category_id' => $categoryId,
                 'kind' => $kind,
                 'quantity' => $initialQuantity,
                 // 🧺 rotating: ยอดเริ่มต้นทั้งหมดเป็นผ้าสะอาด (quantity = ผลรวม 3 ช่อง)
@@ -197,7 +203,7 @@ class StockController extends Controller
             ], 422);
         }
 
-        $item = DB::transaction(function () use ($item, $validated, $user) {
+        $item = DB::transaction(function () use ($item, $validated, $user, $request) {
             $oldQuantity = (int) $item->quantity;
             $newQuantity = isset($validated['quantity']) ? (int) $validated['quantity'] : $oldQuantity;
 
@@ -214,10 +220,15 @@ class StockController extends Controller
             }
 
             $updateData = [];
-            foreach (['item_code', 'item_name', 'category', 'unit', 'reorder_point', 'notes'] as $field) {
+            foreach (['item_code', 'item_name', 'unit', 'reorder_point', 'notes'] as $field) {
                 if (array_key_exists($field, $validated)) {
                     $updateData[$field] = $validated[$field];
                 }
+            }
+
+            // 🏷️ หมวด: แตะเฉพาะเมื่อส่ง stock_category_id/category มา (ค่าว่าง = ล้างหมวด)
+            if ($request->hasStockCategoryInput()) {
+                $updateData['stock_category_id'] = $request->resolvedStockCategoryId();
             }
 
             if (! empty($updateData)) {
@@ -445,7 +456,7 @@ class StockController extends Controller
     /**
      * 📊 ประวัติการเคลื่อนไหวสต๊อกทุกรายการ — สำหรับ dashboard (02/12/26)
      *    filter: date_from/date_to · type in|out · reason · user_id · housekeeping_task_id
-     *            · stock_inventory_id · category · search (ชื่อ/รหัสสินค้า/เหตุผล/หมายเหตุ)
+     *            · stock_inventory_id · category (ชื่อ) / category_id · search (ชื่อ/รหัสสินค้า/เหตุผล/หมายเหตุ)
      *    paginate (per_page default 20, max 100) + summary รวมทั้งชุดที่ผ่าน filter (ไม่ใช่แค่หน้านี้)
      *    รวม movement ของสินค้าที่ถูก soft delete ด้วย (audit trail)
      */
@@ -461,8 +472,11 @@ class StockController extends Controller
             $query->where('stock_inventory_id', $filters['stock_inventory_id']);
         }
 
-        if (! empty($filters['category']) && ! in_array($filters['category'], ['ทั้งหมด', 'all'], true)) {
-            $query->whereHas('stockInventory', fn ($q) => $q->where('category', $filters['category']));
+        if (! empty($filters['category_id']) || ! empty($filters['category'])) {
+            $query->whereHas('stockInventory', fn ($q) => $q->inCategory(
+                $filters['category_id'] ?? null,
+                $filters['category'] ?? null
+            ));
         }
 
         if (! empty($filters['search'])) {
