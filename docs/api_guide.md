@@ -5085,12 +5085,17 @@ Accept: application/json
 - **Authentication:** Bearer Token (Sanctum) ทุก endpoint
 - **Role Permissions:**
   - `admin`, `staff`: สิทธิ์อ่านและเขียนเต็มรูปแบบ (CRUD + Adjust Stock)
-  - `housekeeping`: สิทธิ์อ่านอย่างเดียว (`GET /stock`, `GET /stock/movements`, `GET /stock/{id}`, `GET /stock/{id}/movements`), เขียนจะได้รับ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
+  - `housekeeping`: สิทธิ์อ่าน (`GET /stock`, `GET /stock/movements`, `GET /stock/{id}`, `GET /stock/{id}/movements`, `GET /stock/rotating/summary`) + 🧺 (03/12/26) `POST /stock/{id}/transfer` ได้ 4 action (`issue_to_room`, `send_laundry`, `receive_laundry`, `report_damaged` — `purchase` → 403) · CRUD/adjust ยังได้ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
   - `user`, `guest`: ไม่มีสิทธิ์ (HTTP 403)
-- **Derived Status:**
-  - `out`: เมื่อ `quantity <= 0`
-  - `low`: เมื่อ `quantity <= reorder_point` (และ `quantity > 0`)
-  - `ok`: สต็อกปกติ (`quantity > reorder_point`)
+- **🧺 ประเภทสินค้า `kind` (03/12/26):**
+  - `consumable` (default): ของสิ้นเปลือง ยอดเดียว `quantity` ปรับผ่าน adjust/update
+  - `rotating`: ผ้า/ลินินหมุนเวียน มี 3 ช่อง `qty_clean` (ผ้าสะอาด) · `qty_in_room` (ใช้งานในห้อง) · `qty_laundry` (ส่งซัก) — `quantity` = ผลรวม 3 ช่อง (read-only) · `reorder_point` = par ผ้าสะอาดขั้นต่ำ · **เปลี่ยนยอดผ่าน `POST /stock/{id}/transfer` เท่านั้น** (adjust / `PUT` ที่ส่ง `quantity` → 422)
+  - `kind` ตั้งได้ตอนสร้างเท่านั้น (`PUT` ส่ง `kind` → 422) · แปลงรายการเดิมใช้ `php artisan app:stock-convert-rotating`
+  - ทุก stock object มี `kind`, `qty_clean`, `qty_in_room`, `qty_laundry` (consumable = 0 ทั้งสามช่อง)
+- **Derived Status:** (ยอดฐาน = `quantity` สำหรับ consumable · `qty_clean` สำหรับ rotating)
+  - `out`: เมื่อยอดฐาน `<= 0`
+  - `low`: เมื่อยอดฐาน `<= reorder_point` (และ `> 0`)
+  - `ok`: สต็อกปกติ (ยอดฐาน `> reorder_point`)
   - *หมายเหตุ:* Backend ส่ง enum สถานะ (`ok`, `low`, `out`) ให้ frontend จัดการแสดงสีแถบสถานะตาม UI Design
 - **Deletion Strategy:** Soft Delete (`deleted_at`) เพื่อรักษาประวัติการเคลื่อนไหวสต๊อก (Movement Logs) ย้อนหลัง 1 ปี (365 วัน)
 - **Audit & Movement Log:** ทุกครั้งที่มีการเพิ่ม/ลด `quantity` (ไม่ว่าจะผ่าน Create, Update, หรือ Adjust) ระบบจะบันทึก `stock_movements` โดยอัตโนมัติ
@@ -5105,7 +5110,8 @@ Accept: application/json
 - **Query Parameters:**
   - `search` (string, optional): ค้นหาชื่อสินค้า, รหัสสินค้า, หรือหมายเหตุ
   - `category` (string, optional): กรองหมวดหมู่สินค้า เช่น `Guest Amenities`, `Linen and Bedding`
-  - `status` (string, optional): กรองตามสถานะ derived (`ok`, `low`, `out`)
+  - `status` (string, optional): กรองตามสถานะ derived (`ok`, `low`, `out`) — rotating เทียบจาก `qty_clean`
+  - `kind` (string, optional): 🧺 `consumable` | `rotating`
 - **Response (200 OK):**
 ```json
 {
@@ -5116,7 +5122,11 @@ Accept: application/json
       "item_code": "SKU-WATER-01",
       "item_name": "น้ำดื่ม 500ml",
       "category": "Guest Amenities",
+      "kind": "consumable",
       "quantity": 150,
+      "qty_clean": 0,
+      "qty_in_room": 0,
+      "qty_laundry": 0,
       "unit": "ขวด",
       "reorder_point": 50,
       "status": "ok",
@@ -5168,6 +5178,7 @@ Accept: application/json
   "reason": "เปิดคลังรอบใหม่"
 }
 ```
+- 🧺 **ผ้าหมุนเวียน:** ส่ง `"kind": "rotating"` → `quantity` เริ่มต้นทั้งหมดลง `qty_clean` (movement เริ่มต้นมี `to_bucket: "clean"`) · ไม่ส่ง `kind` = `consumable`
 - **Response (201 Created):**
 ```json
 {
@@ -5342,6 +5353,65 @@ Accept: application/json
 ```
 
 ---
+
+#### 9. 🧺 ย้ายผ้าระหว่างช่อง (Transfer Rotating Stock) — 03/12/26
+`POST /api/v1/stock/{id}/transfer`
+- **Role:** `admin`, `staff` (ทุก action) · `housekeeping` (ยกเว้น `purchase` → 403)
+- **ใช้ได้เฉพาะ `kind = rotating`** — consumable → 422
+- **Request Body:**
+```json
+{ "action": "receive_laundry", "qty": 40, "damaged_qty": 2, "notes": "ร้านซักรอบเช้า" }
+```
+
+| `action` | ผลต่อช่อง | `delta` ใน movement |
+|---|---|---|
+| `issue_to_room` | `qty_clean` −qty → `qty_in_room` +qty | `0` |
+| `send_laundry` | `qty_in_room` −qty → `qty_laundry` +qty | `0` |
+| `receive_laundry` | `qty_laundry` −(qty + damaged_qty) · `qty_clean` +qty · ผ้าเสียตัดออก | `−damaged_qty` |
+| `report_damaged` | ช่อง `from` (`clean`\|`in_room`\|`laundry` — **required**) −qty → ตัดออกทันที | `−qty` |
+| `purchase` | `qty_clean` +qty | `+qty` |
+
+- `qty` integer ≥ 1 (required) · `damaged_qty` integer ≥ 0 ใช้ได้เฉพาะ `receive_laundry` (action อื่นส่งค่า > 0 → 422) · `notes` optional
+- ยอดในช่องต้นทางไม่พอ → **422** (ไม่มีการเปลี่ยนแปลงใด) · ทำใน transaction + lock row
+- **Movement:** 1 request = 1 row · `action`, `from_bucket`, `to_bucket` (`null` = นอกระบบ), `qty` (จำนวนที่ action ย้าย — สำหรับ receive คือจำนวนที่กลับเข้า clean) · `reason` = ชื่อ action · `delta`/`quantity_before`/`quantity_after` = การเปลี่ยนของ**ยอดรวม** (transfer ภายในจึง `delta = 0` และไม่ถูกนับใน `summary.received/issued` ของ movements)
+- **Response (200 OK):**
+```json
+{
+  "status": "success",
+  "message": "ย้ายสต๊อกเรียบร้อยแล้ว",
+  "data": { "id": "...", "kind": "rotating", "quantity": 58, "qty_clean": 50, "qty_in_room": 0, "qty_laundry": 8, "reorder_point": 20, "status": "ok", "...": "..." },
+  "stock": { "...": "เหมือน data" },
+  "movement": {
+    "id": "...", "stock_inventory_id": "...", "action": "receive_laundry",
+    "from_bucket": "laundry", "to_bucket": "clean", "qty": 40,
+    "delta": -2, "quantity_before": 60, "quantity_after": 58,
+    "reason": "receive_laundry", "notes": "ร้านซักรอบเช้า", "user_id": "...", "created_at": "..."
+  }
+}
+```
+
+#### 10. 🧺 สรุปยอด flow ผ้าหมุนเวียน (Rotating Summary) — 03/12/26
+`GET /api/v1/stock/rotating/summary?days=30`
+- **Role:** `admin`, `staff`, `housekeeping`
+- **Query:** `days` integer 1–365 (default 30) — นอกช่วง → 422
+- **Response (200 OK):**
+```json
+{
+  "status": "success",
+  "data": { "clean": 380, "in_room": 360, "laundry": 205, "days": 30, "received": 1240, "purchased": 50, "cut_out": 18 }
+}
+```
+- `clean` / `in_room` / `laundry` = ผลรวมของรายการ rotating **ที่ยังไม่ถูกลบ** (ยอด ณ ตอนนี้)
+- `received` = Σ`qty` ของ `receive_laundry` · `purchased` = Σ`qty` ของ `purchase` · `cut_out` = ผ้าที่ตัดออกจาก `report_damaged` + `damaged_qty` ของ `receive_laundry` — ในช่วง `days` วันล่าสุด
+- ยอดไหล (`received`/`purchased`/`cut_out`) **คิดจาก movement log ล้วน** → นับ movement ของรายการที่ถูก soft delete ไปแล้วด้วย (เหตุการณ์ที่เกิดขึ้นจริงในช่วงนั้น)
+
+---
+
+### Command: แปลงรายการเดิมเป็นผ้าหมุนเวียน (03/12/26)
+`php artisan app:stock-convert-rotating {items*} {--dry-run}`
+- `items` = `item_code` หรือ UUID (หลายรายการได้) · แปลง `consumable → rotating` โดยยอด `quantity` เดิมทั้งหมดลง `qty_clean`
+- บันทึก movement `action = convert` (`delta = 0`, `qty` = ยอดที่ย้าย) · รายการที่เป็น rotating อยู่แล้ว / หาไม่เจอ / ถูกลบแล้ว → ข้าม
+- รันมือครั้งเดียวโดย admin บน server (ไม่ได้ schedule) — API ห้ามเปลี่ยน `kind`
 
 ### Scheduled Command: Cleanup Stock Movements
 `php artisan app:cleanup-stock-movements {--dry-run}`

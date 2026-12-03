@@ -2810,6 +2810,18 @@ Public route → cap `(end − start) ≤ 365` คืน (366 max) → เกิ
 - **PUT semantics:** ส่ง `room_type_values` = แทนที่ทั้งชุด → แบบ B · ส่ง `value` = แบบ A (`room_type_values → null`, `room_type_ids` คงเดิม) · ไม่ส่งทั้งคู่ = คงแบบเดิม · ส่ง `type` ต้องมี `value` หรือ `room_type_values` (ต่อยอด #46 — ข้อความเปลี่ยนเป็น "เปลี่ยนประเภทส่วนลดต้องส่ง value หรือ room_type_values มาพร้อมกันเสมอ") · แบบ B ห้ามส่ง `room_type_ids` ลอย ๆ (422)
 - **Tests:** `DiscountRoomTypeValuesTest` ใหม่ 22 เคส (ราคา 3 type × บิล 3 ประเภทรวมห้องนอก map + โควตา 2 slot · บิลไม่มีประเภทใน map 422 · แก้ค่าแล้ว reprice · create/validation ทุกกรณี · สลับ A↔B · type change · show non-admin) · `DiscountTest` อัปเดตข้อความ #46 · full suite **1079 passed** (base `dev`) + pint PASS · patch note `docs/api_patches/2026-12-02-discount-room-type-values.md`
 
+## 🧺 สต๊อกผ้าหมุนเวียน — `kind = rotating` (2026-12-03)
+
+- **ที่มา:** ticket REQ-051/052 (owner flow 2026-11-20): 1 Stock ผ้าสะอาด → 2 ใช้งาน → 3 ส่งซัก → 4 รับกลับ → 5 ใช้งาน · ผ้าเสียตัดออกทันที · มีซื้อเพิ่ม — `stock_inventories` เดิมมีแค่ `quantity` บอกไม่ได้ว่าผ้าอยู่ไหน
+- **โมเดล:** ยังเป็น **1 row = 1 ชนิด** (ไม่ตามรายผืน/บาร์โค้ด — นอกขอบเขต) · `kind` consumable|rotating (string ไม่ใช่ DB enum) · rotating มี `qty_clean`/`qty_in_room`/`qty_laundry` · `quantity` = ผลรวม (read-only) · `reorder_point` = par ผ้าสะอาด · `status` คิดจาก `qty_clean`
+- **🧭 หลักการ delta (สำคัญ):** movement ทุกแบบ `delta`/`quantity_before`/`quantity_after` = การเปลี่ยนของ **ยอดรวม** · transfer ภายใน = 0 · receive = −damaged · report_damaged = −qty · purchase = +qty → `movementSummary` (in/out), `SuppliesReportData`, `app:cleanup-stock-movements` **ใช้ได้โดยไม่ต้องแยก kind** · จำนวนที่ย้ายจริงเก็บใน column `qty` (ส่วนเพิ่มจาก ticket — จำเป็นเพราะ delta ของ transfer ภายใน = 0)
+- **ตัวนับยังต้องเก็บ ห้ามคิดยอดคงเหลือจาก log:** log ถูก cleanup ที่ 365 วัน → ยอดซื้อเก่าหายจาก log · ยอดไหลใน summary คิดจาก log ได้เพราะ `days` ≤ 365
+- **มติ owner 6 ข้อ (03/12/26 — ห้าม re-litigate):** 1) rotating: `adjust` + `PUT quantity` → 422 (ยอดเปลี่ยนผ่าน transfer เท่านั้น · PUT ชื่อ/par ได้) 2) `POST /stock` rotating: `quantity` ลง `qty_clean` 3) `receive_laundry {qty, damaged_qty}`: laundry −(qty+damaged) · clean +qty · **movement เดียว** 4) ผ้าเดิมแปลงด้วย `app:stock-convert-rotating {items*} --dry-run` (API ห้ามเปลี่ยน kind — `prohibited`) 5) `?status=` แยก SQL ตาม kind 6) summary ยอดไหลคิดจาก **log ล้วน** (ไม่ join คลัง → นับ movement ของรายการที่ soft delete) ส่วนยอด 3 ช่องนับเฉพาะรายการที่ยังอยู่
+- **Endpoints:** `POST /stock/{id}/transfer` (กลุ่ม `role:admin,staff,housekeeping` — `purchase` จำกัด admin/staff ตรวจใน controller) · `GET /stock/rotating/summary?days=` (1–365, default 30) · `GET /stock?kind=`
+- **สิทธิ์ housekeeping เปลี่ยน:** จากอ่านอย่างเดียว → transfer 4 action (CRUD/adjust/purchase ยัง 403) · `housekeeping_head` ยังไม่มีสิทธิ์ stock
+- **Code:** migration `2026_12_03_100000_add_rotating_buckets_to_stock` (additive — `migrate` ธรรมดา ไม่ต้อง fresh) · `StockInventory::transfer()` / `convertToRotating()` + constants · `TransferStockInventoryRequest` · `RotatingStockSummaryRequest` · `StockController::transfer()` / `rotatingSummary()` / `applyStatusCondition()` · `ConvertStockToRotating` command
+- **Tests:** `StockRotatingTest` ใหม่ 24 เคส · stock suites + `SuppliesReportDataTest` เดิมผ่านครบ · patch note `docs/api_patches/2026-12-03-stock-linen-rotation.md`
+
 ## 📊 Stock movement log filter สำหรับ dashboard (2026-12-02)
 
 - **ที่มา:** owner ถามว่า stock มี log + GET/filter ไหม → log มีแล้ว (`stock_movements`) แต่ `GET /stock/{id}/movements` ไม่มี filter และไม่มี endpoint ดู log รวมทุกสินค้า · owner สั่งเพิ่ม filter ฝั่ง GET เพื่อแสดงบน dashboard

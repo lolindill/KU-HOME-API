@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdjustStockInventoryRequest;
 use App\Http\Requests\ListStockMovementsRequest;
+use App\Http\Requests\RotatingStockSummaryRequest;
 use App\Http\Requests\StoreStockInventoryRequest;
+use App\Http\Requests\TransferStockInventoryRequest;
 use App\Http\Requests\UpdateStockInventoryRequest;
 use App\Models\StockInventory;
 use App\Models\StockMovement;
@@ -20,10 +22,12 @@ use Illuminate\Support\Facades\Log;
  * 📦 StockController — ระบบจัดการสต็อกสินค้าและวัสดุสิ้นเปลือง (REQ-051/052)
  *
  *    - สิทธิ์:
- *      * admin + staff: อ่านและเขียน (CRUD + adjust)
- *      * housekeeping: อ่านอย่างเดียว (list/show/movements)
- *    - Derived status: ok / low / out (คำนวณผ่าน model accessor)
+ *      * admin + staff: อ่านและเขียน (CRUD + adjust + transfer ทุก action)
+ *      * housekeeping: อ่าน + transfer 4 action (issue_to_room/send_laundry/receive_laundry/report_damaged)
+ *                      — CRUD/adjust/purchase ยังห้าม (03/12/26)
+ *    - Derived status: ok / low / out (คำนวณผ่าน model accessor — rotating คิดจาก qty_clean)
  *    - SoftDeletes เพื่อรักษา audit trail 1 ปี ของ stock_movements
+ *    - 🧺 rotating (ผ้าหมุนเวียน): ยอดเปลี่ยนผ่าน transfer เท่านั้น — adjust / PUT quantity → 422
  */
 class StockController extends Controller
 {
@@ -73,21 +77,25 @@ class StockController extends Controller
             $query->where('category', $request->category);
         }
 
+        // 🧺 กรองตามประเภท (kind: consumable | rotating)
+        if ($request->filled('kind') && in_array($request->kind, StockInventory::KINDS, true)) {
+            $query->where('kind', $request->kind);
+        }
+
         // 🚦 กรองตามสถานะ derived (status: ok | low | out)
+        //    ยอดฐานแยกตาม kind ให้ตรงกับ accessor: consumable = quantity · rotating = qty_clean
         if ($request->filled('status')) {
             $status = strtolower(trim($request->status));
-            if ($status === 'out') {
-                $query->where('quantity', '<=', 0);
-            } elseif ($status === 'low') {
-                $query->where('quantity', '>', 0)
-                    ->whereNotNull('reorder_point')
-                    ->whereColumn('quantity', '<=', 'reorder_point');
-            } elseif ($status === 'ok') {
-                $query->where('quantity', '>', 0)
-                    ->where(function ($q) {
-                        $q->whereNull('reorder_point')
-                            ->orWhereColumn('quantity', '>', 'reorder_point');
+            if (in_array($status, ['ok', 'low', 'out'], true)) {
+                $query->where(function ($outer) use ($status) {
+                    $outer->where(function ($q) use ($status) {
+                        $q->where('kind', StockInventory::KIND_CONSUMABLE);
+                        $this->applyStatusCondition($q, 'quantity', $status);
+                    })->orWhere(function ($q) use ($status) {
+                        $q->where('kind', StockInventory::KIND_ROTATING);
+                        $this->applyStatusCondition($q, 'qty_clean', $status);
                     });
+                });
             }
         }
 
@@ -127,13 +135,18 @@ class StockController extends Controller
         $user = $request->user('sanctum');
 
         $initialQuantity = (int) ($validated['quantity'] ?? 0);
+        $kind = $validated['kind'] ?? StockInventory::KIND_CONSUMABLE;
+        $isRotating = $kind === StockInventory::KIND_ROTATING;
 
-        $item = DB::transaction(function () use ($validated, $initialQuantity, $user) {
+        $item = DB::transaction(function () use ($validated, $initialQuantity, $kind, $isRotating, $user) {
             $stock = StockInventory::create([
                 'item_code' => $validated['item_code'] ?? null,
                 'item_name' => $validated['item_name'],
                 'category' => $validated['category'] ?? null,
+                'kind' => $kind,
                 'quantity' => $initialQuantity,
+                // 🧺 rotating: ยอดเริ่มต้นทั้งหมดเป็นผ้าสะอาด (quantity = ผลรวม 3 ช่อง)
+                'qty_clean' => $isRotating ? $initialQuantity : 0,
                 'unit' => $validated['unit'] ?? 'unit',
                 'reorder_point' => (int) ($validated['reorder_point'] ?? 0),
                 'notes' => $validated['notes'] ?? null,
@@ -146,6 +159,8 @@ class StockController extends Controller
                     'quantity_before' => 0,
                     'quantity_after' => $initialQuantity,
                     'reason' => $validated['reason'] ?? 'initial_stock',
+                    'to_bucket' => $isRotating ? StockInventory::BUCKET_CLEAN : null,
+                    'qty' => $isRotating ? $initialQuantity : null,
                     'user_id' => $user?->id,
                     'notes' => 'สร้างรายการสินค้าเริ่มต้น',
                 ]);
@@ -173,6 +188,14 @@ class StockController extends Controller
         $user = $request->user('sanctum');
 
         $item = StockInventory::findOrFail($id);
+
+        // 🧺 rotating: quantity = ผลรวม 3 ช่อง (read-only) — เปลี่ยนยอดผ่าน transfer เท่านั้น
+        if ($item->isRotating() && isset($validated['quantity'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'รายการประเภทหมุนเวียนไม่สามารถแก้ไขจำนวนโดยตรงได้ กรุณาใช้การย้ายสต๊อก (transfer)',
+            ], 422);
+        }
 
         $item = DB::transaction(function () use ($item, $validated, $user) {
             $oldQuantity = (int) $item->quantity;
@@ -242,6 +265,11 @@ class StockController extends Controller
             [$item, $movement] = DB::transaction(function () use ($id, $validated, $user) {
                 $item = StockInventory::where('id', $id)->lockForUpdate()->firstOrFail();
 
+                // 🧺 rotating: เปลี่ยนยอดผ่าน transfer เท่านั้น
+                if ($item->isRotating()) {
+                    throw new \InvalidArgumentException('รายการประเภทหมุนเวียนไม่สามารถปรับจำนวนโดยตรงได้ กรุณาใช้การย้ายสต๊อก (transfer)');
+                }
+
                 if (isset($validated['delta'])) {
                     $delta = (int) $validated['delta'];
                     $newQuantity = $item->quantity + $delta;
@@ -278,6 +306,115 @@ class StockController extends Controller
             'stock' => $item->fresh(),
             'movement' => $movement,
         ]);
+    }
+
+    /**
+     * 🧺 ย้ายผ้าระหว่างช่อง (rotating เท่านั้น · 03/12/26)
+     *    - admin + staff: ทุก action · housekeeping: 4 action (ยกเว้น purchase → 403)
+     *    - consumable / ต้นทางไม่พอ → 422 · transaction + lockForUpdate
+     */
+    public function transfer(TransferStockInventoryRequest $request, string $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $validated = $request->validated();
+        $action = $validated['action'];
+
+        $allowedActions = match ($user?->role) {
+            'admin', 'staff' => StockInventory::TRANSFER_ACTIONS,
+            'housekeeping' => StockInventory::HOUSEKEEPING_TRANSFER_ACTIONS,
+            default => [],
+        };
+
+        if (! in_array($action, $allowedActions, true)) {
+            abort(403, 'คุณไม่มีสิทธิ์ดำเนินการย้ายสต๊อกประเภทนี้');
+        }
+
+        try {
+            [$item, $movement] = DB::transaction(function () use ($id, $validated, $action, $user) {
+                $item = StockInventory::where('id', $id)->lockForUpdate()->firstOrFail();
+
+                $movement = $item->transfer(
+                    action: $action,
+                    qty: (int) $validated['qty'],
+                    damagedQty: (int) ($validated['damaged_qty'] ?? 0),
+                    from: $validated['from'] ?? null,
+                    userId: $user?->id,
+                    notes: $validated['notes'] ?? null
+                );
+
+                return [$item, $movement];
+            });
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'ย้ายสต๊อกเรียบร้อยแล้ว',
+            'data' => $item->fresh(),
+            'stock' => $item->fresh(),
+            'movement' => $movement,
+        ]);
+    }
+
+    /**
+     * 📊 สรุปยอด flow ผ้าหมุนเวียน (แถบ 1→5 บนหน้า /admin/stock · 03/12/26)
+     *    - clean / in_room / laundry = ผลรวมของรายการ rotating ที่ยังไม่ถูกลบ (snapshot ปัจจุบัน)
+     *    - received / purchased / cut_out = คิดจาก movement log ล้วนในช่วง days วันล่าสุด
+     *      ไม่ join กับคลัง → นับ movement ของรายการที่ถูก soft delete ไปแล้วด้วย (เหตุการณ์ที่เกิดขึ้นจริง)
+     *    - cut_out = −Σdelta ของ report_damaged + receive_laundry (delta ของ receive = −damaged_qty)
+     */
+    public function rotatingSummary(RotatingStockSummaryRequest $request): JsonResponse
+    {
+        $this->authorizeRead($request);
+
+        $days = (int) ($request->validated()['days'] ?? 30);
+
+        $rotating = StockInventory::where('kind', StockInventory::KIND_ROTATING);
+        $since = Carbon::now()->subDays($days);
+        $movements = StockMovement::where('created_at', '>=', $since);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'clean' => (int) (clone $rotating)->sum('qty_clean'),
+                'in_room' => (int) (clone $rotating)->sum('qty_in_room'),
+                'laundry' => (int) (clone $rotating)->sum('qty_laundry'),
+                'days' => $days,
+                'received' => (int) (clone $movements)
+                    ->where('action', StockInventory::ACTION_RECEIVE_LAUNDRY)
+                    ->sum('qty'),
+                'purchased' => (int) (clone $movements)
+                    ->where('action', StockInventory::ACTION_PURCHASE)
+                    ->sum('qty'),
+                'cut_out' => (int) abs((int) (clone $movements)
+                    ->whereIn('action', [StockInventory::ACTION_REPORT_DAMAGED, StockInventory::ACTION_RECEIVE_LAUNDRY])
+                    ->sum('delta')),
+            ],
+        ]);
+    }
+
+    /**
+     * 🚦 เงื่อนไขสถานะ derived บนคอลัมน์ยอดฐาน (quantity หรือ qty_clean)
+     */
+    private function applyStatusCondition(Builder|\Illuminate\Database\Query\Builder $query, string $column, string $status): void
+    {
+        if ($status === 'out') {
+            $query->where($column, '<=', 0);
+        } elseif ($status === 'low') {
+            $query->where($column, '>', 0)
+                ->whereNotNull('reorder_point')
+                ->whereColumn($column, '<=', 'reorder_point');
+        } elseif ($status === 'ok') {
+            $query->where($column, '>', 0)
+                ->where(function ($q) use ($column) {
+                    $q->whereNull('reorder_point')
+                        ->orWhereColumn($column, '>', 'reorder_point');
+                });
+        }
     }
 
     /**

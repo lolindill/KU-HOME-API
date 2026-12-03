@@ -423,13 +423,17 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     // 📦 Stock Inventories (REQ-051/052)
     //    - อ่าน: admin, staff, housekeeping (head ตรวจอย่างเดียว — ไม่ได้สิทธิ์ stock 02/12/26)
-    //    - เขียน: admin, staff เท่านั้น (housekeeping 403)
+    //    - เขียน: admin, staff เท่านั้น (housekeeping 403) — ยกเว้น transfer ผ้าหมุนเวียน 4 action (03/12/26)
     Route::middleware('role:admin,staff,housekeeping')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);
         // 📊 (02/12/26) movement log ทุกรายการ + filter สำหรับ dashboard — วางก่อน /stock/{id}
         Route::get('/stock/movements', [StockController::class, 'allMovements']);
         Route::get('/stock/{id}', [StockController::class, 'show'])->where('id', '[0-9a-f\-]{36}');
         Route::get('/stock/{id}/movements', [StockController::class, 'movements'])->where('id', '[0-9a-f\-]{36}');
+        // 🧺 (03/12/26) ผ้าหมุนเวียน — สรุปยอด flow (วางก่อน /stock/{id}) + ย้ายผ้าระหว่างช่อง
+        //    transfer: housekeeping ได้ 4 action · purchase = admin/staff (ตรวจใน controller)
+        Route::get('/stock/rotating/summary', [StockController::class, 'rotatingSummary']);
+        Route::post('/stock/{id}/transfer', [StockController::class, 'transfer'])->where('id', '[0-9a-f\-]{36}');
     });
 
     Route::middleware('role:admin,staff')->group(function () {

@@ -17,6 +17,8 @@ class UpdateStockInventoryRequest extends FormRequest
             'item_code' => 'nullable|string|max:100',
             'item_name' => 'sometimes|required|string|max:255',
             'category' => 'nullable|string|max:100',
+            // 🧺 (03/12/26) kind แก้ไม่ได้หลังสร้าง (แปลงของเดิมใช้ app:stock-convert-rotating)
+            'kind' => 'prohibited',
             'quantity' => 'nullable|integer|min:0',
             'unit' => 'nullable|string|max:50',
             'reorder_point' => 'nullable|integer|min:0',
@@ -30,6 +32,7 @@ class UpdateStockInventoryRequest extends FormRequest
     {
         return [
             'item_name.required' => 'ชื่อสินค้าหรือวัสดุสิ้นเปลืองต้องไม่เว้นว่าง',
+            'kind.prohibited' => 'ไม่สามารถเปลี่ยนประเภทสินค้า (kind) หลังสร้างรายการแล้ว',
             'quantity.integer' => 'จำนวนคงเหลือต้องเป็นตัวเลขจำนวนเต็ม',
             'quantity.min' => 'จำนวนคงเหลือต้องไม่ติดลบ',
             'reorder_point.integer' => 'จุดสั่งซื้อต้องเป็นตัวเลขจำนวนเต็ม',
