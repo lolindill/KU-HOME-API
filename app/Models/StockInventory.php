@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use InvalidArgumentException;
@@ -15,6 +17,7 @@ use InvalidArgumentException;
  *
  *    - Master stock คลังโรงแรม — 1 row = 1 ชนิดสินค้า (ไม่ใช่รายชิ้น)
  *    - Derived status: 'ok' / 'low' (<= reorder_point) / 'out' (<= 0)
+ *    - 🏷️ (03/12/26) หมวด = FK `stock_category_id` → StockCategory · JSON `category` = ชื่อหมวด (accessor)
  *    - SoftDeletes: คงข้อมูล master ไว้อ้างอิงใน stock_movements / reports ย้อนหลัง 1 ปี
  *    - 🧺 (03/12/26) kind:
  *        * consumable — ยอดเดียว `quantity` ปรับผ่าน adjust/update
@@ -80,7 +83,7 @@ class StockInventory extends Model
     protected $fillable = [
         'item_code',
         'item_name',
-        'category',
+        'stock_category_id',
         'kind',
         'quantity',
         'qty_clean',
@@ -108,6 +111,17 @@ class StockInventory extends Model
 
     protected $appends = [
         'status',
+        'category',
+    ];
+
+    /** 🏷️ (03/12/26) โหลดหมวดเสมอ — JSON ใช้ชื่อหมวดผ่าน accessor `category` (กัน N+1) */
+    protected $with = [
+        'stockCategory',
+    ];
+
+    /** คง JSON shape เดิม: `stock_category_id` + `category` (ชื่อ) — ไม่ส่ง object relation */
+    protected $hidden = [
+        'stockCategory',
     ];
 
     public function isRotating(): bool
@@ -138,6 +152,40 @@ class StockInventory extends Model
 
             return 'ok';
         });
+    }
+
+    /**
+     * 🏷️ หมวดหมู่สินค้า (03/12/26 — แทน free-text `category` เดิม)
+     */
+    public function stockCategory(): BelongsTo
+    {
+        return $this->belongsTo(StockCategory::class, 'stock_category_id');
+    }
+
+    /**
+     * 🏷️ ชื่อหมวด (read-only) — คง field `category` ใน JSON ให้ frontend เดิมอ่านได้
+     *    เปลี่ยนหมวดผ่าน `stock_category_id` เท่านั้น
+     */
+    protected function category(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->stockCategory?->name);
+    }
+
+    /**
+     * 🔍 กรองตามหมวด — `category_id` (uuid) และ/หรือ `category` (ชื่อ ไม่สนตัวพิมพ์)
+     *    ชื่อ 'all' / 'ทั้งหมด' = ไม่กรอง · ชื่อที่ไม่มีในระบบ = ผลว่าง (ไม่ 422)
+     */
+    public function scopeInCategory(Builder $query, ?string $categoryId, ?string $categoryName): Builder
+    {
+        if ($categoryId !== null && $categoryId !== '') {
+            $query->where('stock_category_id', $categoryId);
+        }
+
+        if ($categoryName !== null && trim($categoryName) !== '' && ! StockCategory::isReservedName($categoryName)) {
+            $query->whereIn('stock_category_id', StockCategory::query()->named($categoryName)->select('id'));
+        }
+
+        return $query;
     }
 
     /**

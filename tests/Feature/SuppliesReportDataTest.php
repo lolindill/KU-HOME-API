@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\StockCategory;
 use App\Models\StockInventory;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -21,7 +22,7 @@ class SuppliesReportDataTest extends TestCase
         $stock1 = StockInventory::create([
             'item_code' => 'SKU-WATER-01',
             'item_name' => 'น้ำดื่ม 500ml',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 150,
             'unit' => 'ขวด',
             'reorder_point' => 50,
@@ -30,7 +31,7 @@ class SuppliesReportDataTest extends TestCase
         $stock2 = StockInventory::create([
             'item_code' => 'SKU-TOWEL-01',
             'item_name' => 'ผ้าเช็ดตัว',
-            'category' => 'Linen and Bedding',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Linen and Bedding'])->id,
             'quantity' => 10,
             'unit' => 'ผืน',
             'reorder_point' => 20,
@@ -107,7 +108,7 @@ class SuppliesReportDataTest extends TestCase
         StockInventory::create([
             'item_code' => 'SKU-REPORT-TEST',
             'item_name' => 'สบู่ก้อนทดสอบออกรายงาน',
-            'category' => 'Guest Amenities',
+            'stock_category_id' => StockCategory::firstOrCreate(['name' => 'Guest Amenities'])->id,
             'quantity' => 75,
             'unit' => 'ก้อน',
             'reorder_point' => 30,

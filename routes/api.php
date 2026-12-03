@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\RoomMoveController;
 use App\Http\Controllers\Api\V1\RoomStatePeriodController;
 use App\Http\Controllers\Api\V1\SsoController;
+use App\Http\Controllers\Api\V1\StockCategoryController;
 use App\Http\Controllers\Api\V1\StockController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Middleware\RequireJsonAccept;
@@ -426,6 +427,8 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     //    - เขียน: admin, staff เท่านั้น (housekeeping 403) — ยกเว้น transfer ผ้าหมุนเวียน 4 action (03/12/26)
     Route::middleware('role:admin,staff,housekeeping')->group(function () {
         Route::get('/stock', [StockController::class, 'index']);
+        // 🏷️ (03/12/26) หมวดหมู่สินค้า (master table) — วางก่อน /stock/{id}
+        Route::get('/stock/categories', [StockCategoryController::class, 'index']);
         // 📊 (02/12/26) movement log ทุกรายการ + filter สำหรับ dashboard — วางก่อน /stock/{id}
         Route::get('/stock/movements', [StockController::class, 'allMovements']);
         Route::get('/stock/{id}', [StockController::class, 'show'])->where('id', '[0-9a-f\-]{36}');
@@ -441,5 +444,11 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::put('/stock/{id}', [StockController::class, 'update'])->where('id', '[0-9a-f\-]{36}');
         Route::delete('/stock/{id}', [StockController::class, 'destroy'])->where('id', '[0-9a-f\-]{36}');
         Route::post('/stock/{id}/adjust', [StockController::class, 'adjust'])->where('id', '[0-9a-f\-]{36}');
+
+        // 🏷️ (03/12/26) จัดการหมวดหมู่สินค้า — ลบได้เฉพาะหมวดที่ไม่มี stock อ้างอิง
+        Route::post('/stock/categories', [StockCategoryController::class, 'store']);
+        Route::put('/stock/categories/{id}', [StockCategoryController::class, 'update'])->where('id', '[0-9a-f\-]{36}');
+        Route::patch('/stock/categories/{id}/toggle', [StockCategoryController::class, 'toggle'])->where('id', '[0-9a-f\-]{36}');
+        Route::delete('/stock/categories/{id}', [StockCategoryController::class, 'destroy'])->where('id', '[0-9a-f\-]{36}');
     });
 });

@@ -15,6 +15,7 @@ use Carbon\Carbon;
  *    - คอลัมน์ จุดสั่งซื้อ/สเตตัส ถูกตัดออกจากรายงาน (2026-12-02)
  *      — reorder_point/status ยังอยู่ที่ StockInventory สำหรับใช้ภายในระบบ
  *    - column `max_stock` ถูก drop ออกจาก stock_inventories (2026-12-02)
+ *    - 🏷️ (03/12/26) คอลัมน์ category = ชื่อหมวดจาก stock_categories (accessor) · filter category / category_id
  */
 class SuppliesReportData extends BaseReportData
 {
@@ -27,7 +28,10 @@ class SuppliesReportData extends BaseReportData
     {
         return array_merge(
             $this->dateRangeRules('date_from', 'date_to'),
-            ['category' => ['nullable', 'string', 'max:100']],
+            [
+                'category' => ['nullable', 'string', 'max:100'],
+                'category_id' => ['nullable', 'uuid'],
+            ],
         );
     }
 
@@ -38,9 +42,8 @@ class SuppliesReportData extends BaseReportData
 
         $query = StockInventory::query()->with('movements');
 
-        if (! empty($filters['category']) && ! in_array($filters['category'], ['ทั้งหมด', 'all'], true)) {
-            $query->where('category', $filters['category']);
-        }
+        // 🏷️ (03/12/26) กรองหมวดผ่าน scope กลาง — ชื่อ (ไม่สนตัวพิมพ์) และ/หรือ category_id
+        $query->inCategory($filters['category_id'] ?? null, $filters['category'] ?? null);
 
         return $query->orderBy('item_code')
             ->get()

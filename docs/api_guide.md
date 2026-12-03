@@ -4434,7 +4434,7 @@ curl -X POST https://ku-home.ku.ac.th/backend/api/v1/front-desk/booking-uuid/roo
 | `housekeeping-v2` | รายงานแม่บ้าน v2 | `admin`, `staff`, **`housekeeping`** | • `date` *(required, date)*: วันที่ต้องการดูงานแม่บ้าน (หัวคอลัมน์ checklist 3 ช่องอ่านจาก config `reporting.cleaning_checks`) |
 | `room-status` | รายงานสถานะห้องพัก real-time | `admin`, `staff` | • `status` *(nullable, in:ทุกสถานะ,OCC,OOO,EA,VD,VC)*: กรองสถานะห้อง (รายงาน snapshot ณ เวลาที่ export ปัจจุบัน — **ไม่รับพารามิเตอร์วันที่**) |
 | `extra-bed` | รายงานเตียงเสริม | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน — **คอลัมน์ขยาย dynamic ตามคืนในช่วงวันที่**, ยอด inventory อิง config `reporting.extra_bed_fleet_size`) |
-| `supplies` | รายงานวัสดุสิ้นเปลือง | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน)<br>• `category` *(nullable, string, max:100)*: หมวดหมู่พัสดุ (แสดง minimal จาก `stock_inventories` ฟิลด์ที่ไม่มีตารางรองจะเว้นว่าง) |
+| `supplies` | รายงานวัสดุสิ้นเปลือง | `admin`, `staff` | • `date_from` *(required, date)*: วันที่เริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน)<br>• `category` *(nullable, string, max:100)*: ชื่อหมวดหมู่พัสดุ (ไม่สนตัวพิมพ์)<br>• `category_id` *(nullable, uuid)*: 🏷️ id หมวดหมู่ (03/12/26) (แสดง minimal จาก `stock_inventories` ฟิลด์ที่ไม่มีตารางรองจะเว้นว่าง) |
 | `out-of-service-room` | รายงานห้องชำรุด/บำรุงรักษา | `admin`, `staff` | • `date_from` *(required, date)*: วันที่แจ้งซ่อมเริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน)<br>• `work_type` *(nullable, in:ทุกประเภท,ไฟฟ้า,ประปา,งานระบบ)*: ประเภทงานซ่อม |
 | `additional-charges` | รายการค่าปรับ/ขออุปกรณ์เพิ่มเติม | `admin`, `staff` | • `date_from` *(required, date)*: วันที่ทำรายการเริ่มต้น<br>• `date_to` *(required, date, after_or_equal:date_from)*: วันสิ้นสุด (ช่วงห่าง ≤ 366 วัน)<br>• `item_type` *(nullable, in:ทุกประเภท,ค่าเสียหาย,ค่ายืม,บริการเสริม)*: ประเภทรายการ |
 | `manager` | รายงานผู้จัดการ (Manager Report) | `admin`, `staff` | • `date` *(required, date)*: วันที่ประจำรายงาน<br>• `mode` *(nullable, in:Complete,Week,Month)*: โหมดรายงาน (ค่าเริ่มต้นคือ 'Complete')<br>• `date_from` *(required_if:mode,Month, date)*: วันที่เริ่มต้นช่วงเดือนที่เลือก (เฉพาะเมื่อ `mode=Month`)<br>• `date_to` *(required_if:mode,Month, date, after_or_equal:date_from)*: วันสิ้นสุด (เฉพาะเมื่อ `mode=Month`, ช่วงห่าง ≤ 366 วัน) |
@@ -5085,13 +5085,16 @@ Accept: application/json
 - **Authentication:** Bearer Token (Sanctum) ทุก endpoint
 - **Role Permissions:**
   - `admin`, `staff`: สิทธิ์อ่านและเขียนเต็มรูปแบบ (CRUD + Adjust Stock)
-  - `housekeeping`: สิทธิ์อ่าน (`GET /stock`, `GET /stock/movements`, `GET /stock/{id}`, `GET /stock/{id}/movements`, `GET /stock/rotating/summary`) + 🧺 (03/12/26) `POST /stock/{id}/transfer` ได้ 4 action (`issue_to_room`, `send_laundry`, `receive_laundry`, `report_damaged` — `purchase` → 403) · CRUD/adjust ยังได้ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
+  - `housekeeping`: สิทธิ์อ่าน (`GET /stock`, `GET /stock/movements`, `GET /stock/{id}`, `GET /stock/{id}/movements`, `GET /stock/rotating/summary`, 🏷️ `GET /stock/categories`) + 🧺 (03/12/26) `POST /stock/{id}/transfer` ได้ 4 action (`issue_to_room`, `send_laundry`, `receive_laundry`, `report_damaged` — `purchase` → 403) · CRUD/adjust ยังได้ HTTP 403 (🪪 02/12/26: head ตรวจอย่างเดียว — ไม่มีสิทธิ์ stock)
   - `user`, `guest`: ไม่มีสิทธิ์ (HTTP 403)
 - **🧺 ประเภทสินค้า `kind` (03/12/26):**
   - `consumable` (default): ของสิ้นเปลือง ยอดเดียว `quantity` ปรับผ่าน adjust/update
   - `rotating`: ผ้า/ลินินหมุนเวียน มี 3 ช่อง `qty_clean` (ผ้าสะอาด) · `qty_in_room` (ใช้งานในห้อง) · `qty_laundry` (ส่งซัก) — `quantity` = ผลรวม 3 ช่อง (read-only) · `reorder_point` = par ผ้าสะอาดขั้นต่ำ · **เปลี่ยนยอดผ่าน `POST /stock/{id}/transfer` เท่านั้น** (adjust / `PUT` ที่ส่ง `quantity` → 422)
   - `kind` ตั้งได้ตอนสร้างเท่านั้น (`PUT` ส่ง `kind` → 422) · แปลงรายการเดิมใช้ `php artisan app:stock-convert-rotating`
   - ทุก stock object มี `kind`, `qty_clean`, `qty_in_room`, `qty_laundry` (consumable = 0 ทั้งสามช่อง)
+- **🏷️ หมวดหมู่สินค้า (03/12/26):** หมวดเป็น master table `stock_categories` (จัดการผ่าน `/stock/categories` — ข้อ 11) · stock ผูกด้วย `stock_category_id` · ทุก stock object มี `stock_category_id` (uuid|null) และ `category` (ชื่อหมวด|null — read-only)
+  - ตอนสร้าง/แก้ไข ส่ง `stock_category_id` **หรือ** `category` (ชื่อ ไม่สนตัวพิมพ์) · หมวดที่ไม่มีในระบบ / ส่งทั้งคู่แต่ไม่ตรงกัน / หมวดที่ปิดใช้งาน → `422` · ส่ง `null` = ล้างหมวด
+  - ⚠️ **ชื่อหมวดใหม่ไม่ถูกสร้างอัตโนมัติแล้ว** — ต้อง `POST /stock/categories` ก่อน
 - **Derived Status:** (ยอดฐาน = `quantity` สำหรับ consumable · `qty_clean` สำหรับ rotating)
   - `out`: เมื่อยอดฐาน `<= 0`
   - `low`: เมื่อยอดฐาน `<= reorder_point` (และ `> 0`)
@@ -5109,7 +5112,8 @@ Accept: application/json
 - **Headers:** `Accept: application/json`, `Authorization: Bearer <token>`
 - **Query Parameters:**
   - `search` (string, optional): ค้นหาชื่อสินค้า, รหัสสินค้า, หรือหมายเหตุ
-  - `category` (string, optional): กรองหมวดหมู่สินค้า เช่น `Guest Amenities`, `Linen and Bedding`
+  - `category` (string, optional): กรองด้วยชื่อหมวด (ไม่สนตัวพิมพ์) เช่น `Guest Amenities` · `all`/`ทั้งหมด` = ไม่กรอง · ชื่อที่ไม่มี = ผลว่าง
+  - `category_id` (uuid, optional): 🏷️ กรองด้วย id หมวด (ไม่ใช่ uuid → 422)
   - `status` (string, optional): กรองตามสถานะ derived (`ok`, `low`, `out`) — rotating เทียบจาก `qty_clean`
   - `kind` (string, optional): 🧺 `consumable` | `rotating`
 - **Response (200 OK):**
@@ -5121,6 +5125,7 @@ Accept: application/json
       "id": "019266e7-...",
       "item_code": "SKU-WATER-01",
       "item_name": "น้ำดื่ม 500ml",
+      "stock_category_id": "01936f1a-...",
       "category": "Guest Amenities",
       "kind": "consumable",
       "quantity": 150,
@@ -5170,7 +5175,7 @@ Accept: application/json
 {
   "item_code": "SKU-SOAP-01",
   "item_name": "สบู่เหลวอาบน้ำ",
-  "category": "Guest Amenities",
+  "stock_category_id": "01936f1a-...",
   "quantity": 100,
   "unit": "ขวด",
   "reorder_point": 30,
@@ -5178,6 +5183,7 @@ Accept: application/json
   "reason": "เปิดคลังรอบใหม่"
 }
 ```
+- 🏷️ **หมวด:** ส่ง `stock_category_id` หรือ `"category": "Guest Amenities"` (ชื่อหมวดที่มีอยู่แล้ว) อย่างใดอย่างหนึ่ง · ไม่ส่ง = ไม่มีหมวด
 - 🧺 **ผ้าหมุนเวียน:** ส่ง `"kind": "rotating"` → `quantity` เริ่มต้นทั้งหมดลง `qty_clean` (movement เริ่มต้นมี `to_bucket: "clean"`) · ไม่ส่ง `kind` = `consumable`
 - **Response (201 Created):**
 ```json
@@ -5317,7 +5323,8 @@ Accept: application/json
 | `user_id` | uuid | ผู้ทำรายการ |
 | `housekeeping_task_id` | uuid | งานแม่บ้านที่ผูก |
 | `stock_inventory_id` | uuid | สินค้ารายการเดียว |
-| `category` | string | หมวดสินค้า (`all`/`ทั้งหมด` = ไม่กรอง) |
+| `category` | string | ชื่อหมวดสินค้า ไม่สนตัวพิมพ์ (`all`/`ทั้งหมด` = ไม่กรอง) |
+| `category_id` | uuid | 🏷️ id หมวดสินค้า (03/12/26) |
 | `search` | string | ค้นบางส่วนใน ชื่อสินค้า · รหัสสินค้า · reason · notes |
 | `sort` | `asc` \| `desc` | ตามเวลา (default `desc` ใหม่ → เก่า) |
 | `per_page` | 1–100 | default 20 |
@@ -5406,6 +5413,35 @@ Accept: application/json
 - ยอดไหล (`received`/`purchased`/`cut_out`) **คิดจาก movement log ล้วน** → นับ movement ของรายการที่ถูก soft delete ไปแล้วด้วย (เหตุการณ์ที่เกิดขึ้นจริงในช่วงนั้น)
 
 ---
+
+#### 11. 🏷️ หมวดหมู่สินค้า (Stock Categories) — 03/12/26
+
+| Method | Path | Role | หมายเหตุ |
+|---|---|---|---|
+| GET | `/api/v1/stock/categories` | `admin`, `staff`, `housekeeping` | เรียง `sort_order` แล้ว `name` · `?active=1` เฉพาะที่เปิด / `?active=0` เฉพาะที่ปิด · `items_count` = จำนวน stock ที่ยังไม่ถูกลบ |
+| POST | `/api/v1/stock/categories` | `admin`, `staff` | body `{ "name": "Linen and Bedding", "sort_order": 1 }` → `201` |
+| PUT | `/api/v1/stock/categories/{id}` | `admin`, `staff` | แก้ `name` / `sort_order` — ชื่อใหม่มีผลกับทุกรายการทันที · ส่ง `is_active` → `422` (ใช้ toggle) |
+| PATCH | `/api/v1/stock/categories/{id}/toggle` | `admin`, `staff` | สลับ `is_active` — รายการที่อยู่ในหมวดอยู่แล้วคงหมวดไว้ แต่เลือกหมวดที่ปิดให้รายการอื่นไม่ได้ |
+| DELETE | `/api/v1/stock/categories/{id}` | `admin`, `staff` | ลบได้เฉพาะหมวดที่**ไม่มี stock อ้างอิง (รวมรายการที่ถูกลบแล้ว)** ไม่งั้น `422` → ให้ปิดใช้งานแทน |
+
+- **Validation `name`:** required (POST) · string ≤ 100 · **ห้ามซ้ำแบบไม่สนตัวพิมพ์** (`Linen` = `linen`) · ห้ามใช้ `all` / `ทั้งหมด` (คำสงวนของ filter) · `sort_order` integer ≥ 0 (default 0)
+- **Response (201 / 200):**
+```json
+{
+  "status": "success",
+  "message": "เพิ่มหมวดหมู่สินค้าเรียบร้อยแล้ว",
+  "data": {
+    "id": "01936f1a-...",
+    "name": "Linen and Bedding",
+    "sort_order": 1,
+    "is_active": true,
+    "items_count": 0,
+    "created_at": "2026-12-03T03:00:00.000000Z",
+    "updated_at": "2026-12-03T03:00:00.000000Z"
+  }
+}
+```
+- `GET` คืน `data` (และ `categories`) เป็น array ของ object ด้านบน
 
 ### Command: แปลงรายการเดิมเป็นผ้าหมุนเวียน (03/12/26)
 `php artisan app:stock-convert-rotating {items*} {--dry-run}`
