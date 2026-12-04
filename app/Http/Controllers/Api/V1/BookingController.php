@@ -18,6 +18,7 @@ use App\Models\RoomType;
 use App\Models\StatusChangeLog;
 use App\Models\User;
 use App\Services\Addon\AddonPricing;
+use App\Services\Addon\ExtraBedPool;
 use App\Services\Discount\DiscountService;
 use App\Support\BookingRule;
 use App\Support\IncludeReservedGate;
@@ -417,6 +418,7 @@ class BookingController extends Controller
 
             // 📊 (05/10/26) เขียน canonical addon เท่านั้น — ยอดเงินคิดใน reprice() จุดเดียว
             $addedRooms = [];
+            $poolNights = [];
 
             // 🌟 สร้าง BookingRoom + Addon ทีละห้อง (clone pattern จาก createBooking)
             foreach ($validated['booking_rooms'] as $roomRequest) {
@@ -457,7 +459,11 @@ class BookingController extends Controller
                 ]);
 
                 $addedRooms[] = $bookingRoom;
+                $poolNights = array_merge($poolNights, ExtraBedPool::increasedNights([], $extraBedsByNight));
             }
+
+            // 🛏️ (03/12/26) pool เตียงเสริมทั้งโรงแรม — post-write (นับห้องใน batch นี้แล้ว)
+            ExtraBedPool::assertWithinPool($poolNights);
 
             // 🌟 Reconcile ส่วนลด & total_amount (27/08/26)
             $this->reconcileDiscount($booking);
@@ -885,6 +891,7 @@ class BookingController extends Controller
                 //    🧾 (16/11/26): ถ้าแก้แค่ billing_comment / billing_address (หรือฟิลด์ที่ไม่กระทบราคา)
                 //    จะไม่เรียก reprice() เพื่อป้องกันยอดเงินเปลี่ยนเมื่อเรทปัจจุบันต่างจากตอนจอง
                 $existingAddon = $bookingRoom->addon;
+                $oldExtraBeds = $existingAddon?->extra_beds_by_night ?? [];
                 $addonInput = $validated['addons'] ?? null;
                 $touchesAddons = array_key_exists('addons', $validated) || array_key_exists('extra_beds', $validated);
                 $hasManualPrice = isset($validated['price_per_night']) && $validated['price_per_night'] !== null;
@@ -957,6 +964,9 @@ class BookingController extends Controller
                         Addon::create(array_merge(['booking_room_id' => $bookingRoom->id], $addonData));
                         $addonChanged = true;
                     }
+
+                    // 🛏️ (03/12/26) pool เตียงเสริมทั้งโรงแรม — ตรวจเฉพาะคืนที่เพิ่มเตียง (post-write)
+                    ExtraBedPool::assertWithinPool(ExtraBedPool::increasedNights($oldExtraBeds, $extraBedsByNight));
                 }
 
                 $shouldReprice = $isCheckedIn || $shapeChanged || $hasManualPrice || $addonChanged || $applyNewRate;
@@ -1332,6 +1342,7 @@ class BookingController extends Controller
                 //    🧾 (16/11/26): ถ้าทั้ง batch แก้แค่ billing_comment / billing_address (หรือฟิลด์ที่ไม่กระทบราคา)
                 //    จะไม่เรียก reprice() เพื่อป้องกันยอดเงินเปลี่ยนเมื่อเรทปัจจุบันต่างจากตอนจอง
                 $anyPricingChanged = false;
+                $poolNights = [];
 
                 foreach ($updates as $u) {
                     $bookingRoom = $u['model'];
@@ -1352,6 +1363,7 @@ class BookingController extends Controller
 
                     $existingAddon = $bookingRoom->addon;
                     $addonInput = $roomRequest['addons'] ?? null;
+                    $oldExtraBeds = $existingAddon?->extra_beds_by_night ?? [];
 
                     $breakfast = AddonPricing::resolveBreakfast($addonInput, $existingAddon, GlobalRate::breakfastRates());
                     // effective roomRequest — legacy extra_beds หัวห้องติดไปด้วย (pattern resolveExtraBed เดิม)
@@ -1414,7 +1426,12 @@ class BookingController extends Controller
                         Addon::create(array_merge(['booking_room_id' => $bookingRoom->id], $addonData));
                         $anyPricingChanged = true;
                     }
+
+                    $poolNights = array_merge($poolNights, ExtraBedPool::increasedNights($oldExtraBeds, $extraBedsByNight));
                 }
+
+                // 🛏️ (03/12/26) pool เตียงเสริมทั้งโรงแรม — post-write ทั้ง batch (all-or-nothing ผ่าน rollBack)
+                ExtraBedPool::assertWithinPool($poolNights);
 
                 // 🌟 Reconcile ส่วนลด & total_amount (27/08/26) — เฉพาะเมื่อมีการเปลี่ยนแปลงที่กระทบราคาจริง
                 if ($anyPricingChanged) {
@@ -1788,6 +1805,7 @@ class BookingController extends Controller
             // ไม่รับ price จาก client อีกต่อไป — ป้องกัน price manipulation (#20)
             // 📊 (05/10/26) ยอดเงิน addon คำนวณใน reprice() จุดเดียว — write path normalize input ล้วน
             $createdRooms = [];
+            $poolNights = [];
 
             // 🌟 ปรับลูปให้สร้าง BookingRoom และ Addon ไปพร้อมๆ กันต่อห้องเลยค่ะ
             foreach ($validated['booking_rooms'] as $roomRequest) {
@@ -1832,7 +1850,11 @@ class BookingController extends Controller
                 ]);
 
                 $createdRooms[] = $bookingRoom;
+                $poolNights = array_merge($poolNights, ExtraBedPool::increasedNights([], $extraBedsByNight));
             }
+
+            // 🛏️ (03/12/26) pool เตียงเสริมทั้งโรงแรม — post-write (นับห้องใน batch นี้แล้ว)
+            ExtraBedPool::assertWithinPool($poolNights);
 
             // 🎟️ Reconcile ส่วนลด & total_amount (27/08/26)
             if (! empty($validated['discount_code'])) {

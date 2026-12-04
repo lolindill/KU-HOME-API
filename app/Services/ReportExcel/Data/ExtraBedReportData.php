@@ -3,6 +3,7 @@
 namespace App\Services\ReportExcel\Data;
 
 use App\Models\Addon;
+use App\Services\Addon\ExtraBedPool;
 use App\Services\ReportExcel\BaseReportData;
 use App\Services\ReportExcel\ThaiDate;
 use Carbon\Carbon;
@@ -77,7 +78,7 @@ class ExtraBedReportData extends BaseReportData
     public function summary(array $filters): array
     {
         [$from, $to, $nights] = $this->range($filters);
-        $fleet = (int) config('reporting.extra_bed_fleet_size', 35);
+        $fleet = ExtraBedPool::size();
 
         if ($nights === []) {
             return [];
