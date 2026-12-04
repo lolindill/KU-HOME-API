@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Models\RoomStatePeriod;
 use App\Models\RoomType;
 use App\Models\StatusChangeLog;
+use App\Services\Addon\ExtraBedPool;
 use App\Services\Discount\DiscountService;
 use App\Services\RoomAllocator\RoomAllocator;
 use App\Support\BookingRule;
@@ -924,9 +925,13 @@ class RoomMoveController extends Controller
                     }
                     $shifted[Carbon::parse($dateKey)->startOfDay()->addDays($deltaDays)->toDateString()] = $qty;
                 }
+                $oldBeds = $addon->extra_beds_by_night;
                 $addon->update([
                     'extra_beds_by_night' => ! empty($shifted) ? $shifted : null,
                 ]);
+
+                // 🛏️ (03/12/26) pool เตียงเสริมทั้งโรงแรม — คืนปลายทางใหม่ต้องมีเตียงพอ (post-write)
+                ExtraBedPool::assertWithinPool(ExtraBedPool::increasedNights($oldBeds, $shifted));
             }
 
             // 💰 7. Reprice ทั้งบิล (เรทวันนี้ — caveat ตระกูล) + syncIsPaid (มติ v2 ข้อ 1 — ไม่มี ledger-guard 422)
