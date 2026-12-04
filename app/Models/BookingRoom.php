@@ -209,6 +209,46 @@ class BookingRoom extends Model
             });
     }
 
+    /**
+     * ✂️ (04/12/26 — split v3 "พักต่อเนื่อง") BR ช่วงถัดไปของแขกคนเดิมในห้องเดียวกัน
+     * = บิลเดียวกัน + room_id เดียวกัน + check_in ของมัน == check_out ของ BR นี้
+     * (เกิดจาก split-upgrade ที่ BR-2 ใช้ห้องเดิม) — ใช้ใน checkOutRoom: ถ้ามี → ห้องคง occupied
+     * ไม่ส่งเข้า checkout_makeup และไม่สร้างงานแม่บ้าน เพราะแขกยังพักห้องนี้ต่อ
+     * · นับเฉพาะ draft|confirmed|checked_in (no_show/checked_out = ไม่มีใครพักต่อ)
+     */
+    public function continuationSuccessor(): ?self
+    {
+        if ($this->room_id === null || $this->check_out === null) {
+            return null;
+        }
+
+        return self::where('booking_id', $this->booking_id)
+            ->where('room_id', $this->room_id)
+            ->where('id', '!=', $this->id)
+            ->whereDate('check_in', $this->check_out->toDateString())
+            ->whereIn('status', ['draft', 'confirmed', 'checked_in'])
+            ->first();
+    }
+
+    /**
+     * ✂️ (04/12/26 — split v3 "พักต่อเนื่อง") BR ช่วงก่อนหน้าของแขกคนเดิมในห้องเดียวกัน
+     * — ใช้ใน checkInRoom: ถ้ามี (checked_in|checked_out) และห้อง occupied อยู่ → ข้าม transition ห้อง
+     * (occupied → occupied ไม่มีใน state machine ของ Room)
+     */
+    public function continuationPredecessor(): ?self
+    {
+        if ($this->room_id === null || $this->check_in === null) {
+            return null;
+        }
+
+        return self::where('booking_id', $this->booking_id)
+            ->where('room_id', $this->room_id)
+            ->where('id', '!=', $this->id)
+            ->whereDate('check_out', $this->check_in->toDateString())
+            ->whereIn('status', ['checked_in', 'checked_out'])
+            ->first();
+    }
+
     public function getPrimaryGuestNameAttribute(): string
     {
         $primary = $this->primary_guest;
