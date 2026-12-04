@@ -19,6 +19,9 @@ return [
     // 🛏️ Extra-bed fleet (spec §2.7 — ticket 10)
     //    จำนวนเตียงเสริมเคลื่อนที่ (fleet) ทั้งระบบ — summary total_inventory
     //    ของ extra-bed-report อ่านจากที่นี่
+    //    🛑 (03/12/26) เป็น pool เตียงเสริมต่อคืนของการจองด้วย — write path ทุกจุด
+    //      ตรวจผ่าน App\Services\Addon\ExtraBedPool (เกิน → 422 ทุก role) · อ่านผ่าน
+    //      ExtraBedPool::size() เท่านั้น ห้ามแยก key ใหม่
     //    ⚠️ ไม่ derive จาก rooms.builtin_extra_beds — เตียงในห้อง ≠ fleet เคลื่อนที่
     // =========================================================
     'extra_bed_fleet_size' => (int) env('REPORTING_EXTRA_BED_FLEET_SIZE', 35),

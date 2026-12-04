@@ -2767,6 +2767,21 @@ Public route → cap `(end − start) ≤ 365` คืน (366 max) → เกิ
 - **ไม่เกี่ยว:** `rooms.builtin_extra_beds` (เตียงที่ตั้งในห้องจริง) ไม่ใช่เพดาน — ใช้เรียงลำดับตอน assign (`BookingRoom` / `BookingPriority`) เท่านั้น · ไม่มี endpoint เขียน room type (`Store/UpdateRoomTypeRequest` ไม่ถูกใช้ — แก้ rule ให้ตรงไว้ก่อน)
 - **Tests:** `ExtraBedCapTest` ใหม่ 7 เคส (column dropped + default 0 / JSON computed / legacy int บน max 0 / canonical บน max 0 / legacy เกิน cap / draft PUT เปลี่ยน type / batch เปลี่ยน type) · fixture 8 เคสเดิม (`BookingTest` ×7, `BookingKuMemberPricingTest` ×1) ที่ส่ง legacy int บน type max 0 แล้วผ่านเพราะช่องโหว่ → เติม `max_extra_beds` · migration up/down ทดสอบบนสำเนา sqlite · full suite **1042 passed (4,484 assertions)** · patch note `docs/api_patches/2026-12-01-extra-bed-cap.md`
 
+## 🛏️ Extra-bed pool guard — เพดานเตียงเสริมทั้งโรงแรมต่อคืน (2026-12-03)
+
+- **ที่มา:** owner ถาม "pool extra bed อยู่ไหน / ตอนจองไม่ track เหรอ" → เดิม pool มีแค่ config `reporting.extra_bed_fleet_size` (35) ที่รายงาน `extra-bed` ใช้ทำ Total Inventory/Balance — ตอนจองตรวจแค่ `max_extra_beds` รายห้อง ทุกบิลรวมกันจองเกินเตียงที่มีจริงได้ (Balance ติดลบในรายงานทีหลัง) · owner สั่ง "limit แล้ว return error ตอนจอง"
+- **การออกแบบ (`App\Services\Addon\ExtraBedPool`):**
+  - pool size = `ExtraBedPool::size()` อ่าน `reporting.extra_bed_fleet_size` (env `REPORTING_EXTRA_BED_FLEET_SIZE`) — **source of truth เดียว** กับรายงาน (`ExtraBedReportData` เปลี่ยนมาอ่านผ่าน `size()`) ห้ามแยก key ใหม่
+  - usage ต่อคืน = Σ `addons.extra_beds_by_night[คืน]` ของ BR ใน `holdingSlot()` — draft หมดอายุ / บิล complete / ห้อง checked_out ไม่กินเตียง (ธรรมเนียมเดียวกับ availability)
+  - **post-write:** เขียน addon ลง DB ก่อนแล้วนับรวมใน transaction เดิม → batch/ตัวเองถูกนับครบโดยไม่ต้องทำบัญชี exclude (ต่างจาก `assertKingCapacity` ที่เป็น pre-write) · เกิน → 422 → rollBack ทั้งคำขอ
+  - ตรวจเฉพาะ **คืนที่คำขอเพิ่มเตียง** (`increasedNights(old, new)`) — ลดเตียง/แก้ field อื่นบนคืนที่เกิน pool อยู่ก่อน (ข้อมูลก่อนมี guard) ไม่ถูก block
+  - **ทุก role รวม admin** — เตียงเป็นของกายภาพ จองเกินก็ไม่มีให้จริง
+  - ไม่ lock — race จังหวะเดียวกันเป๊ะ ยอมรับตามมติ TOCTOU ของ availability (AGENTS.md)
+- **Write paths ที่ต่อ guard (5):** `createBooking` · `addRooms` · `updateBookingRoom` (ทุกโหมดที่แตะ addon/shape) · `updateBookingRooms` (batch) · `RoomMoveController::changeDates` (shift key ไปคืนใหม่) — split-upgrade ไม่ต่อเพราะแบ่ง map เดิมไม่เพิ่มคืน
+- **ข้อความ:** "ขออภัย เตียงเสริมคืนวันที่ {date} ไม่เพียงพอ (รองรับรวมสูงสุด N เตียงต่อคืน) — กรุณาลดจำนวนเตียงเสริมหรือเปลี่ยนวันเข้าพัก"
+- **ยังไม่ทำ:** `GET /availability` ยังไม่แสดงเตียงเสริมคงเหลือต่อคืน (frontend รู้ว่าเต็มจาก 422 เท่านั้น)
+- **Tests:** `ExtraBedPoolTest` ใหม่ 11 เคส (create เกิน+rollback / ภายใน pool / แยกรายคืน / multi-room batch ตัวเอง / draft หมดอายุ+complete ไม่นับ / admin โดน / add-rooms / PUT เพิ่มเกิน / PUT ลดบนคืนที่เกินอยู่แล้ว / batch all-or-nothing / shift-dates) · full suite **1156 passed (5,038 assertions)**
+
 ## 👑 King-size capacity guard ตอนจอง/แก้ห้อง (2026-12-01)
 
 - **ที่มา:** owner ถาม "king size limit ถูกตรวจตอนจองไหม" — ตรวจแล้ว **ไม่** · availability ทั้ง 4 write paths นับแค่ราย `room_type_id` → ขอ `bed_preference=king_size` เกินจำนวนห้อง king ได้ 201 แล้วไปพังตอน auto-assign (allocator ถือ king เป็น hard constraint) หลังลูกค้าจ่ายเงินแล้ว · owner สั่งเพิ่ม
