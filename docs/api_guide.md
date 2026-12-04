@@ -2970,6 +2970,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 
 > - `room_id` is **optional** — ไม่ส่ง = ใช้ห้องที่ผูกไว้แล้ว (`booking_rooms.room_id`), ส่งมา = มอบหมาย/เปลี่ยนห้องตอนเช็คอิน
 > - ห้องต้องตรง `room_type_id` กับที่จองไว้ + ไม่มี booking อื่น (holdingSlot) ทับช่วงพัก + ไม่ติด **maintenance period** ทับช่วงพัก
+> - ✂️ **พักต่อเนื่อง (2026-12-04):** ห้อง `occupied` จาก BR ช่วงก่อนหน้าของบิลเดียวกัน (`check_out == check_in` ของ BR นี้ — เช่น BR-1 ของ split-upgrade) → เช็คอินได้ ระบบข้ามการเปลี่ยนสถานะห้อง
 
 **Guards (state machine):**
 
@@ -3013,7 +3014,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 >
 > 💳 **ยกเว้นบิล `payment_type=deferred` (ค้างชำระ):** checkout ได้แม้ยอดค้าง (ทั้งค่าห้องและ additional charges) — ห้องเข้า `checkout_makeup` ตามปกติ โดย `is_paid` คง `false` จนกว่าจะชำระครบ เก็บยอดค้างต่อภายหลังผ่าน `POST /front-desk/{bookingId}/payment` (บิล `complete` จ่ายครบแล้วระบบจะ set `is_paid=true` ให้เอง ไม่มีการ transition สถานะ)
 
-ห้องเข้า `checkout_makeup` + auto-create housekeeping task · เมื่อทุกห้องในบิลจบ (`checked_out` หรือ `no_show` หมด) ระบบปิดบิล `complete` ให้อัตโนมัติ
+ห้องเข้า `checkout_makeup` + auto-create housekeeping task (✂️ **ยกเว้นพักต่อเนื่อง** — มี BR ช่วงถัดไปของบิลเดียวกันในห้องเดียวกัน เช่น BR-2 ของ split-upgrade: ห้องคง `occupied` ไม่สร้าง task · `stay_continues: true`) · เมื่อทุกห้องในบิลจบ (`checked_out` หรือ `no_show` หมด) ระบบปิดบิล `complete` ให้อัตโนมัติ
 
 **Request Body:**
 ```json
@@ -3043,7 +3044,8 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
     {
       "room_number": "101",
       "room_status": "checkout_makeup",
-      "housekeeping_task_id": "task-uuid"
+      "housekeeping_task_id": "task-uuid",
+      "stay_continues": false
     }
   ]
 }
@@ -3122,6 +3124,8 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 
 ✂️ **(2026-11-11 · 🔄 **v2 refactor ตาม tier-endpoints-v2 — วันเดียวกับ ship**)** — แบ่ง `booking_room` หนึ่งห้องออกเป็น **สองช่วง**: **BR-1** ถูกตัด `check_out` สั้นลงถึง `split_date` + **BR-2** ใหม่ช่วงครึ่งหลัง — **tier เดิมเท่านั้น (same-tier)** และ **total ทั้งบิลคงเดิมเป๊ะ (surcharge = 0)** · การเปลี่ยน tier ย้ายไปที่ `PUT /bookings/{id}/rooms/{brId}` โหมด change-tier (BR ไม่มีเลขห้อง) หรือ `change-room` (BR มีเลขห้อง) แล้ว
 
+> ✂️ **(2026-12-04) v3 — BR-2 ใช้ห้องเดิมได้ (breaking):** BR-1 มีเลขห้อง + **ไม่ส่ง `room_id`** → BR-2 ได้**ห้องเดียวกับ BR-1** (เดิม v2 = auto-allocate ห้องอื่น) · pin `room_id` = ห้อง BR-1 ก็ผ่าน (เดิม `422`) · ต้องการให้ครึ่งหลังย้ายห้อง → pin ห้องอื่นเอง · **เปลี่ยน tier ครึ่งหลัง** = split (ห้องเดิม) → `change-room` บน BR-2 — ไม่ต้องมีห้อง tier เดิมว่างเพิ่มอีก · check-in/out ห้องเดิมใช้กฎ **"พักต่อเนื่อง"** (ดูท้ายหัวข้อ)
+
 🔒 **Admin + Staff only** (`role:admin,staff` + re-check ใน controller) · ไม่มี throttle
 
 **เงื่อนไข (ทุกข้อผ่านก่อน — ผิดข้อใดข้อหนึ่ง = `422`):**
@@ -3135,13 +3139,17 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 - **BR-2:** `room_amount = room_amount₀ − intdiv(room_amount₀ × n₁, n₀)` (remainder ไป BR-2)
 - ไหลผ่าน `DiscountService::reprice()` ด้วย **override map ครบทุก BR ของบิล** — BR อื่น freeze → **total คงเดิมเป๊ะ** · **guard invariant:** ถ้า total หลัง split เพี้ยนจากเดิม (bug ข้างใน) → rollback ทั้ง transaction · `surcharge_amount` = 0 เสมอ
 
-**ผลลัพธ์ (ใน transaction เดียว):** BR-1 ถูกตัด `check_out` = `split_date` (สถานะคงเดิม — ไม่ auto เช็คเอาท์) · BR-2 สร้างใหม่ (guests/bed_preference คัดลอก; สถานะ `draft` แล้ว promote `confirmed` ผ่าน `transitionStatus` ภายใต้บิล confirmed / คง `draft` ภายใต้บิล draft) · **จัดห้อง BR-2:** BR-1 มีห้อง → BR-2 ต้องได้**เลขใหม่ต่างเดิม** type เดียวกัน — pin `room_id` (ตรวจ ≠ ห้อง BR-1 **ก่อน** แล้ว type ตรง แล้ว status/maintenance/overlap) หรือ auto-allocate ผ่าน `RoomAllocator` (**exclude ห้องของ BR-1**) · BR-1 ไม่มีห้อง → pin ปกติ / ไม่ pin → `room_id = null` · addon ถูกแยก 2 row (early คง BR-1, late ย้าย BR-2, breakfast คัดลอก, extra_beds แบ่งคืน — validate `max_extra_beds` tier เดิม) · **สถานะห้องกายภาพไม่ถูกแตะ** — front desk เช็คเอาท์ BR-1 / เช็คอิน BR-2 เองวันจริง (ห้อง BR-2 ถูกยึด slot ผ่าน `holdingSlot()` ทันที) · audit: machine row `draft→confirmed` ของ BR-2 + note rows ของ BR-1/BR-2 (เล่าการแบ่งช่วง + เลขห้องเก่า→ใหม่ถ้ามี)
+**ผลลัพธ์ (ใน transaction เดียว):** BR-1 ถูกตัด `check_out` = `split_date` (สถานะคงเดิม — ไม่ auto เช็คเอาท์) · BR-2 สร้างใหม่ (guests/bed_preference คัดลอก; สถานะ `draft` แล้ว promote `confirmed` ผ่าน `transitionStatus` ภายใต้บิล confirmed / คง `draft` ภายใต้บิล draft) · **จัดห้อง BR-2 (v3):** BR-1 มีห้อง + ไม่ pin (หรือ pin ห้องเดิม) → **BR-2 ใช้ห้องเดียวกับ BR-1** (ข้ามตรวจสถานะบอร์ด — `occupied` มาจากแขกคนเดิม · ยังตรวจ maintenance period ทับครึ่งหลัง) · pin ห้องอื่น → ตรวจ type ตรง **ก่อน** แล้ว status/maintenance/overlap · BR-1 ไม่มีห้อง → pin ปกติ / ไม่ pin → `room_id = null` · ไม่มีการเรียก `RoomAllocator` แล้ว · addon ถูกแยก 2 row (early คง BR-1, late ย้าย BR-2, breakfast คัดลอก, extra_beds แบ่งคืน — validate `max_extra_beds` tier เดิม) · **สถานะห้องกายภาพไม่ถูกแตะ** — front desk เช็คเอาท์ BR-1 / เช็คอิน BR-2 เองวันจริง (ห้อง BR-2 ถูกยึด slot ผ่าน `holdingSlot()` ทันที) · audit: machine row `draft→confirmed` ของ BR-2 + note rows ของ BR-1/BR-2 (เล่าการแบ่งช่วง + เลขห้องเก่า→ใหม่ถ้ามี)
+
+> 🧾 **BR-2 อยู่ในบิลเดิม ไม่ใช่บิลใหม่:** BR-2 ถูกสร้างด้วย `booking_id` เดียวกับ BR-1 — เลขยืนยัน (`confirmation`), เจ้าของบิล, ยอดชำระ และสถานะ container ใช้ร่วมกันทั้งหมด · `GET /bookings/{id}` จะเห็นสองแถวใน `booking_rooms` ที่ช่วงวันต่อกันพอดี (`BR-1.check_out == BR-2.check_in`)
+>
+> 🔗 **ไม่มี field เชื่อม BR-2 → BR-1:** ตาราง `booking_rooms` ไม่มีคอลัมน์ parent/split-from — ความสัมพันธ์มีบันทึกไว้เฉพาะใน audit note ของ BR-2 (`"split: spawned from {br1_id} ..."`) ซึ่งอ่านได้ผ่าน `GET /bookings/{id}/status-logs` (admin เท่านั้น) · frontend ที่ต้องการจับคู่สองแถวทันทีหลัง split ให้เก็บ `split_summary.br1_id` / `br2_id` จาก response ไว้เอง
 
 **Request Body:**
 ```json
 {
   "split_date": "2026-11-15",
-  "room_id": "room-uuid (optional — pin BR-2; ต้อง type เดียวกับ BR-1 + ≠ ห้อง BR-1 ถ้า BR-1 มีห้อง)",
+  "room_id": "room-uuid (optional — ไม่ส่ง = ห้องเดียวกับ BR-1 · pin ห้องอื่นต้อง type เดียวกับ BR-1)",
   "notes": "Guest wants to split the stay (optional)"
 }
 ```
@@ -3149,7 +3157,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 | Field | Rule |
 |---|---|
 | `split_date` | required, date — ใน `(check_in, check_out)` + ≥ วันนี้ |
-| `room_id` | nullable, uuid, exists — pin ห้อง BR-2 (type ต้องตรง tier เดิม; ซ้ำห้อง BR-1 = 422) |
+| `room_id` | nullable, uuid, exists — pin ห้อง BR-2 (type ต้องตรง tier เดิม) · ไม่ส่ง / ส่งห้อง BR-1 = BR-2 ใช้ห้องเดิม (v3) |
 | `notes` | nullable, string, max:255 — ต่อท้าย audit note ของ BR-2 |
 | ~~`room_type_id` / `price_per_night`~~ | ❌ **ถูกตัด** — ส่งมา → `422` |
 
@@ -3194,9 +3202,18 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 |---|---|
 | `403` | ไม่ใช่ admin/staff |
 | `404` | ไม่พบ booking / BR ไม่ได้อยู่ใต้ booking นี้ / ไม่พบ room |
-| `422` | ส่ง `room_type_id`/`price_per_night` · container/BR สถานะผิด · บิลมีส่วนลด · split_date อดีต/นอกช่วง · pin ซ้ำห้อง BR-1/ผิด type · ห้องไม่พร้อม/maintenance/overlap · allocate fail |
+| `422` | ส่ง `room_type_id`/`price_per_night` · container/BR สถานะผิด · บิลมีส่วนลด · split_date อดีต/นอกช่วง · pin ผิด type · ห้องที่ pin ไม่พร้อม/overlap · ห้อง BR-2 (รวมห้องเดิม) ติด maintenance ทับครึ่งหลัง |
 
 > 💳 **บิล deferred:** split ผ่านปกติ (ยอดไม่เปลี่ยน) · **บิล draft:** BR-2 ได้สถานะ `draft` และ BR-1 ยังแก้ผ่าน `PUT /bookings/{id}/rooms/{brId}` ได้หลัง split · **⚠️ หมายเหตุ reprice:** reprice ครั้งถัดไปที่แตะบิล (addon/change-room/tier-change) คิด BR-1/BR-2 ใหม่จาก global_rates วันนี้ — ราคาสัญญาสัดส่วนตอน split ไม่รอด (รายละเอียดหัวข้อ tier-change family ใน `cline.md`)
+
+**🔁 พักต่อเนื่อง — check-in/out ห้องเดิม (v3, 2026-12-04):** เมื่อ BR สองแถว **บิลเดียวกัน + `room_id` เดียวกัน + `BR-1.check_out == BR-2.check_in`**
+- `check-out` BR-1 → ห้อง**คง `occupied`** ไม่เข้า `checkout_makeup` และ**ไม่สร้างงานแม่บ้าน** · response `room_updates[0].stay_continues = true`, `housekeeping_task_id = null`
+- `check-in` BR-2 → ห้อง `occupied` อยู่แล้ว ระบบข้ามการเปลี่ยนสถานะห้อง (ลำดับสลับ — เช็คอิน BR-2 ก่อนเช็คเอาท์ BR-1 — ก็ผ่าน)
+- เช็คเอาท์ช่วงสุดท้าย → พิธีปกติ (`checkout_makeup` + งานแม่บ้าน + ปิดบิล `complete`)
+- ถ้า `change-room` BR-2 ไปห้องอื่นก่อนวัน split → ไม่เข้าเงื่อนไข เช็คเอาท์ BR-1 เป็นพิธีปกติ
+- ⚠️ BR-2 ถูก mark no-show หลังเช็คเอาท์ BR-1 แล้ว → ห้องค้าง `occupied` (ไม่มีแขก) ต้องปรับสถานะบอร์ดด้วย `PUT /rooms/{id}/status` เอง
+
+**ตัวอย่าง flow เปลี่ยน tier ครึ่งหลัง:** `split-upgrade` (ไม่ส่ง `room_id` → BR-2 ห้องเดิม) → `change-room` บน BR-2 (`room_id` = ห้อง tier ใหม่ — BR ก่อนเช็คอินเป็น re-point ล้วน ไม่แตะห้องกายภาพ) → ชำระส่วนต่าง → วัน split เช็คเอาท์ BR-1 / เช็คอิน BR-2 ตามปกติ
 
 ---
 

@@ -14,10 +14,8 @@ use App\Models\RoomType;
 use App\Models\StatusChangeLog;
 use App\Services\Addon\ExtraBedPool;
 use App\Services\Discount\DiscountService;
-use App\Services\RoomAllocator\RoomAllocator;
 use App\Support\BookingRule;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -324,7 +322,9 @@ class RoomMoveController extends Controller
      * 🔀 Mid-stay split-upgrade (2026-11-11 — wayfinder/mid-stay-split-upgrade)
      * แบ่ง booking_room ของบิลที่ยังไม่ปิด ออกเป็น 2 ช่วง:
      * BR-1: ตัด check_out สั้นลงถึง split_date (สัญญาสัดส่วน intdiv)
-     * BR-2: ใหม่ช่วงครึ่งหลังบน room_type tier สูงกว่า (ราคา manual admin หรือ computed staff)
+     * BR-2: ใหม่ช่วงครึ่งหลัง tier เดิม (same-tier, v2) · ✂️ v3 (04/12/26): default ใช้ห้องเดียวกับ BR-1
+     *       — เปลี่ยน tier ครึ่งหลังทำต่อด้วย change-room บน BR-2 · check-in/out ห้องเดิมใช้กฎ "พักต่อเนื่อง"
+     *       (BookingRoom::continuationSuccessor()/continuationPredecessor())
      */
     public function splitUpgrade(Request $request, $bookingId, $bookingRoomId): JsonResponse
     {
@@ -510,23 +510,20 @@ class RoomMoveController extends Controller
                 ]);
             }
 
-            // 🌟 8. จัดห้อง BR-2 (มติ v2 ข้อ 5):
-            $hasPin = ! empty($validated['room_id']);
+            // 🌟 8. จัดห้อง BR-2 (✂️ v3 04/12/26 — owner: BR-2 ใช้ห้องเดิมได้ · แทนมติ split ข้อ 8):
+            //    · BR-1 มีห้อง + ไม่ pin (หรือ pin ห้องเดิม) → BR-2 ใช้ห้องเดียวกับ BR-1 ("พักต่อเนื่อง")
+            //      ไม่เรียก allocator — ไม่ต้องมีห้อง tier เดิมว่างเพิ่ม · เปลี่ยน tier ต่อด้วย change-room บน BR-2
+            //    · pin ห้องอื่น → ตรวจ type → status บอร์ด → maintenance → overlap ตามลำดับเดิม
+            //    · BR-1 ไม่มีห้อง + ไม่ pin → room_id = null (ไม่ allocate)
+            $targetRoomId = $validated['room_id'] ?? $bookingRoom->room_id;
 
-            if ($bookingRoom->room_id !== null) {
-                // กรณี BR-1 มี room_id → BR-2 ต้องได้เลขห้องใหม่ต่างจาก BR-1 type เดียวกัน
-                if ($hasPin) {
-                    $assignedRoom = Room::with('roomType')->lockForUpdate()->findOrFail($validated['room_id']);
+            if ($targetRoomId !== null) {
+                $assignedRoom = Room::with('roomType')->lockForUpdate()->findOrFail($targetRoomId);
+                $isSameRoom = $bookingRoom->room_id !== null
+                    && (string) $assignedRoom->id === (string) $bookingRoom->room_id;
 
-                    // Pin check 1: ตรวจว่า ≠ ห้อง BR-1 (422 ถ้าซ้ำ — ตรวจก่อนเช็คอื่น)
-                    if ((string) $assignedRoom->id === (string) $bookingRoom->room_id) {
-                        throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} เป็นห้องเดิมของช่วงแรก กรุณาเลือกห้องอื่นที่ต่างจากเดิม",
-                            422
-                        );
-                    }
-
-                    // Pin check 2: ตรวจว่า type ตรงกับ tier เดิม (422 ถ้าผิด type)
+                if (! $isSameRoom) {
+                    // Pin check: type ต้องตรง tier เดิม (ตรวจก่อนเช็คอื่น)
                     if ((string) $assignedRoom->room_type_id !== (string) $roomType->id) {
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} (ประเภท: {$assignedRoom->roomType->name_en}) ".
@@ -535,102 +532,44 @@ class RoomMoveController extends Controller
                         );
                     }
 
-                    // ตรวจความพร้อมของห้อง
+                    // ตรวจความพร้อมของห้อง — ห้องเดิมข้าม (สถานะบอร์ด occupied มาจากแขกคนเดิม)
                     if (! in_array($assignedRoom->status, ['available', 'prep_checkin', 'dirty'], true)) {
                         throw new \Exception(
                             "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่น",
                             422
                         );
                     }
-
-                    if (RoomStatePeriod::where('room_id', $assignedRoom->id)
-                        ->overlapping($br2->check_in, $br2->check_out, RoomStatePeriod::KIND_MAINTENANCE)
-                        ->exists()) {
-                        throw new \Exception(
-                            "ห้อง {$assignedRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
-                            "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้',
-                            422
-                        );
-                    }
-
-                    $overlap = $assignedRoom->bookingRooms()
-                        ->where('booking_rooms.id', '!=', $br2->id)
-                        ->holdingSlot()
-                        ->where('check_in', '<', $br2->check_out)
-                        ->where('check_out', '>', $br2->check_in)
-                        ->exists();
-                    if ($overlap) {
-                        throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
-                            "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ กรุณาเลือกห้องอื่น',
-                            422
-                        );
-                    }
-
-                    $br2->update(['room_id' => $assignedRoom->id]);
-                } else {
-                    // ไม่ pin → auto-allocate ห้องเดียว exclude ห้องของ BR-1
-                    $allocatorResult = app(RoomAllocator::class)->allocate(new Collection([$br2]), false, [$bookingRoom->room_id]);
-                    if (! $allocatorResult->ok || empty($allocatorResult->assignments[$br2->id])) {
-                        throw new \Exception(
-                            "ไม่สามารถจัดหาห้องว่างสำหรับประเภทห้อง {$roomType->name_en} ในช่วงเวลาดังกล่าวได้",
-                            422
-                        );
-                    }
-                    $br2->update(['room_id' => $allocatorResult->assignments[$br2->id]]);
                 }
-            } else {
-                // กรณี BR-1 ไม่มี room_id:
-                if ($hasPin) {
-                    $assignedRoom = Room::with('roomType')->lockForUpdate()->findOrFail($validated['room_id']);
 
-                    if ((string) $assignedRoom->room_type_id !== (string) $roomType->id) {
-                        throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} (ประเภท: {$assignedRoom->roomType->name_en}) ".
-                            "ไม่ตรงกับประเภทห้องเดิม ({$roomType->name_en}) กรุณาตรวจสอบอีกครั้ง",
-                            422
-                        );
-                    }
-
-                    if (! in_array($assignedRoom->status, ['available', 'prep_checkin', 'dirty'], true)) {
-                        throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} ไม่พร้อมให้เข้าพัก (สถานะ: {$assignedRoom->status}) กรุณาเลือกห้องอื่น",
-                            422
-                        );
-                    }
-
-                    if (RoomStatePeriod::where('room_id', $assignedRoom->id)
-                        ->overlapping($br2->check_in, $br2->check_out, RoomStatePeriod::KIND_MAINTENANCE)
-                        ->exists()) {
-                        throw new \Exception(
-                            "ห้อง {$assignedRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
-                            "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้',
-                            422
-                        );
-                    }
-
-                    $overlap = $assignedRoom->bookingRooms()
-                        ->where('booking_rooms.id', '!=', $br2->id)
-                        ->holdingSlot()
-                        ->where('check_in', '<', $br2->check_out)
-                        ->where('check_out', '>', $br2->check_in)
-                        ->exists();
-                    if ($overlap) {
-                        throw new \Exception(
-                            "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
-                            "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
-                            'ไม่สามารถจัดเข้าพักได้ กรุณาเลือกห้องอื่น',
-                            422
-                        );
-                    }
-
-                    $br2->update(['room_id' => $assignedRoom->id]);
-                } else {
-                    // ไม่ pin → room_id = null ไม่ allocate
+                // ห้องเดิมก็ต้องตรวจ — maintenance period อาจถูกเพิ่มทับครึ่งหลังภายหลังการจอง
+                if (RoomStatePeriod::where('room_id', $assignedRoom->id)
+                    ->overlapping($br2->check_in, $br2->check_out, RoomStatePeriod::KIND_MAINTENANCE)
+                    ->exists()) {
+                    throw new \Exception(
+                        "ห้อง {$assignedRoom->room_number} อยู่ในช่วงซ่อมแซม (maintenance period) ทับช่วงเข้าพัก ".
+                        "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
+                        'ไม่สามารถจัดเข้าพักได้',
+                        422
+                    );
                 }
+
+                // overlap: BR-1 ถูกตัด check_out = split_date แล้ว (half-open) จึงไม่ชนกับ BR-2 ในห้องเดิม
+                $overlap = $assignedRoom->bookingRooms()
+                    ->where('booking_rooms.id', '!=', $br2->id)
+                    ->holdingSlot()
+                    ->where('check_in', '<', $br2->check_out)
+                    ->where('check_out', '>', $br2->check_in)
+                    ->exists();
+                if ($overlap) {
+                    throw new \Exception(
+                        "ห้องหมายเลข {$assignedRoom->room_number} มีการจองอื่นทับช่วงเข้าพัก ".
+                        "({$br2->check_in->toDateString()} – {$br2->check_out->toDateString()}) ".
+                        'ไม่สามารถจัดเข้าพักได้ กรุณาเลือกห้องอื่น',
+                        422
+                    );
+                }
+
+                $br2->update(['room_id' => $assignedRoom->id]);
             }
 
             // 🌟 9. Reprice ผ่าน override — pin ทุก BR
