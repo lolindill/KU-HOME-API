@@ -8,6 +8,7 @@ use App\Models\BookingRoom;
 use App\Models\Discount;
 use App\Models\DiscountRedemption;
 use App\Models\GlobalRate;
+use App\Models\HousekeepingTask;
 use App\Models\Payment;
 use App\Models\Room;
 use App\Models\RoomStatePeriod;
@@ -354,7 +355,7 @@ class FrontDeskSplitUpgradeTest extends TestCase
         $this->assertStringContainsString('ไม่ตรงกับประเภทห้องเดิม', $response->json('message'));
     }
 
-    public function test_pin_same_room_as_br1_returns_422(): void
+    public function test_pin_same_room_as_br1_keeps_same_room(): void
     {
         $standard = $this->createRoomTypeWithRate('Standard', 2, 1000);
         $room = $this->createRoom($standard, 'occupied');
@@ -362,16 +363,18 @@ class FrontDeskSplitUpgradeTest extends TestCase
         $booking = $this->createBooking();
         $br = $this->createBookingRoom($booking, $standard, $room, 'checked_in');
 
-        // pin room_id ซ้ำกับห้องของ BR-1 -> 422
+        // ✂️ v3: pin room_id ซ้ำกับห้องของ BR-1 -> 200 (ข้ามการตรวจสถานะบอร์ด occupied ของแขกคนเดิม)
         $response = $this->actingAs($this->createAdmin(), 'sanctum')
             ->postJson($this->endpoint($booking, $br), [
                 'split_date' => Carbon::today(BookingRule::TIMEZONE)->addDays(2)->toDateString(),
                 'room_id' => $room->id,
             ]);
 
-        $response->assertStatus(422)
-            ->assertJsonPath('status', 'error');
-        $this->assertStringContainsString('ห้องเดิม', $response->json('message'));
+        $response->assertStatus(200);
+
+        $br2 = BookingRoom::where('booking_id', $booking->id)->where('id', '!=', $br->id)->firstOrFail();
+        $this->assertSame((string) $room->id, (string) $br2->room_id);
+        $this->assertSame('occupied', $room->fresh()->status);
     }
 
     public function test_booking_with_discount_returns_422(): void
@@ -410,7 +413,7 @@ class FrontDeskSplitUpgradeTest extends TestCase
         $resRedemp->assertStatus(422);
     }
 
-    public function test_auto_allocate_excludes_br1_room(): void
+    public function test_no_pin_br2_keeps_br1_room_by_default(): void
     {
         $standard = $this->createRoomTypeWithRate('Standard', 2, 1000);
 
@@ -427,17 +430,18 @@ class FrontDeskSplitUpgradeTest extends TestCase
 
         $splitDate = $today->copy()->addDays(2)->toDateString();
 
-        // ไม่ pin room_id -> ระบบต้อง auto-allocate ให้ BR-2 แต่ต้องไม่เลือก room1
+        // ✂️ v3: ไม่ pin room_id -> BR-2 ใช้ห้องเดียวกับ BR-1 (ไม่เรียก allocator แม้มีห้องว่างอื่น)
         $response = $this->actingAs($this->createAdmin(), 'sanctum')
             ->postJson($this->endpoint($booking, $br), [
                 'split_date' => $splitDate,
             ]);
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)
+            ->assertJsonPath('split_summary.br2.room_id', (string) $room1->id);
 
         $br2 = BookingRoom::where('booking_id', $booking->id)->where('id', '!=', $br->id)->firstOrFail();
-        $this->assertSame((string) $room2->id, (string) $br2->room_id);
-        $this->assertNotSame((string) $room1->id, (string) $br2->room_id);
+        $this->assertSame((string) $room1->id, (string) $br2->room_id);
+        $this->assertSame('available', $room2->fresh()->status);
     }
 
     public function test_br1_without_room_spawns_br2_without_room(): void
@@ -498,7 +502,7 @@ class FrontDeskSplitUpgradeTest extends TestCase
             ->assertJsonPath('status', 'error');
     }
 
-    public function test_allocation_failure_or_maintenance_returns_422_and_rolls_back(): void
+    public function test_maintenance_on_same_or_pinned_room_returns_422_and_rolls_back(): void
     {
         $standard = $this->createRoomTypeWithRate('Standard', 2, 1000);
 
@@ -517,7 +521,14 @@ class FrontDeskSplitUpgradeTest extends TestCase
 
         $splitDate = $today->copy()->addDays(2)->toDateString();
 
-        // 1. กรณีไม่มีห้อง standard อื่นใน pool เลย (auto-allocate fail)
+        // 1. ✂️ v3: ห้องเดิมของ BR-1 ติด maintenance period ทับครึ่งหลัง -> 422 (ห้องเดิมยังต้องตรวจ maintenance)
+        RoomStatePeriod::create([
+            'room_id' => $oldRoom->id,
+            'kind' => RoomStatePeriod::KIND_MAINTENANCE,
+            'start_date' => $today->copy()->addDays(3)->toDateString(),
+            'end_date' => $today->copy()->addDays(4)->toDateString(),
+        ]);
+
         $responseFail = $this->actingAs($this->createAdmin(), 'sanctum')
             ->postJson($this->endpoint($booking, $br), [
                 'split_date' => $splitDate,
@@ -1073,12 +1084,13 @@ class FrontDeskSplitUpgradeTest extends TestCase
             'check_out' => $today->copy()->addDays(4)->toDateString(),
         ]);
 
-        // ส่ง room_id ซ้ำห้องเดิมของ BR-1 ทำให้ error 422
+        // pin ห้องอื่นที่ไม่พร้อม (checkout_makeup) ทำให้ error 422 — ห้องที่ไม่ใช่ห้องเดิมยังตรวจสถานะบอร์ด
+        $notReadyRoom = $this->createRoom($standard, 'checkout_makeup');
         $splitDate = $today->copy()->addDays(2)->toDateString();
         $response = $this->actingAs($this->createAdmin(), 'sanctum')
             ->postJson($this->endpoint($booking, $br), [
                 'split_date' => $splitDate,
-                'room_id' => $room->id,
+                'room_id' => $notReadyRoom->id,
             ]);
 
         $response->assertStatus(422);
@@ -1188,5 +1200,137 @@ class FrontDeskSplitUpgradeTest extends TestCase
         // BR-1 2 คืน × 2000 = 4000, BR-2 2 คืน × 1000 = 2000 -> total 6000
         $this->assertSame(6000, (int) $booking->fresh()->total_amount);
         $this->assertSame(2000, (int) $booking->fresh()->outstanding_amount);
+    }
+
+    // =========================================================
+    // ✂️ 5. v3 (04/12/26) — BR-2 ใช้ห้องเดิม + พักต่อเนื่อง
+    // =========================================================
+
+    /** helper: บิล confirmed จ่ายครบ + BR-1 checked_in ห้อง occupied แล้ว split ห้องเดิมที่ +2 */
+    private function splitSameRoomScenario(): array
+    {
+        $standard = $this->createRoomTypeWithRate('Standard', 2, 1000);
+        $room = $this->createRoom($standard, 'occupied');
+
+        $today = Carbon::today(BookingRule::TIMEZONE);
+        $booking = $this->createBooking(['total_amount' => 4000, 'is_paid' => true]);
+        Payment::create(['booking_id' => $booking->id, 'amount' => 4000, 'status' => 'completed']);
+        $br1 = $this->createBookingRoom($booking, $standard, $room, 'checked_in', 1, [
+            'room_amount' => 4000,
+            'check_in' => $today->toDateString(),
+            'check_out' => $today->copy()->addDays(4)->toDateString(),
+        ]);
+
+        $this->actingAs($this->createAdmin(), 'sanctum')
+            ->postJson($this->endpoint($booking, $br1), [
+                'split_date' => $today->copy()->addDays(2)->toDateString(),
+            ])
+            ->assertStatus(200);
+
+        $br2 = BookingRoom::where('booking_id', $booking->id)->where('id', '!=', $br1->id)->firstOrFail();
+
+        return [$standard, $room, $booking, $br1, $br2];
+    }
+
+    public function test_continuous_stay_checkout_br1_keeps_room_occupied_and_checkin_br2_succeeds(): void
+    {
+        [, $room, $booking, $br1, $br2] = $this->splitSameRoomScenario();
+        $admin = $this->createAdmin();
+        $this->assertSame((string) $room->id, (string) $br2->room_id);
+
+        // 1. เช็คเอาท์ BR-1 -> ห้องคง occupied ไม่สร้างงานแม่บ้าน
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br1->id}/check-out", [
+                'verified_by' => $admin->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('room_updates.0.stay_continues', true)
+            ->assertJsonPath('room_updates.0.housekeeping_task_id', null);
+
+        $this->assertSame('checked_out', $br1->fresh()->status);
+        $this->assertSame('occupied', $room->fresh()->status);
+        $this->assertSame(0, HousekeepingTask::where('room_id', $room->id)->count());
+        $this->assertSame('confirmed', $booking->fresh()->status); // BR-2 ยังไม่จบ บิลไม่ปิด
+
+        // 2. เช็คอิน BR-2 ห้องเดิม -> 200 (ข้าม transition occupied → occupied)
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br2->id}/check-in")
+            ->assertStatus(200);
+
+        $this->assertSame('checked_in', $br2->fresh()->status);
+        $this->assertSame('occupied', $room->fresh()->status);
+
+        // 3. เช็คเอาท์ BR-2 (ช่วงสุดท้าย) -> พิธีปกติ: checkout_makeup + งานแม่บ้าน + บิล complete
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br2->id}/check-out", [
+                'verified_by' => $admin->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('room_updates.0.stay_continues', false);
+
+        $this->assertSame('checkout_makeup', $room->fresh()->status);
+        $this->assertSame(1, HousekeepingTask::where('room_id', $room->id)->count());
+        $this->assertSame('complete', $booking->fresh()->status);
+    }
+
+    public function test_continuous_stay_checkin_br2_before_checkout_br1_keeps_room_occupied(): void
+    {
+        [, $room, $booking, $br1, $br2] = $this->splitSameRoomScenario();
+        $admin = $this->createAdmin();
+
+        // front desk เช็คอิน BR-2 ก่อนเช็คเอาท์ BR-1 (ลำดับสลับ) -> ยังผ่าน
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br2->id}/check-in")
+            ->assertStatus(200);
+
+        // เช็คเอาท์ BR-1 ทีหลัง -> BR-2 checked_in อยู่ห้องนี้ ห้องต้องคง occupied
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br1->id}/check-out", [
+                'verified_by' => $admin->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('room_updates.0.stay_continues', true);
+
+        $this->assertSame('occupied', $room->fresh()->status);
+        $this->assertSame(0, HousekeepingTask::where('room_id', $room->id)->count());
+    }
+
+    public function test_split_same_room_then_change_room_br2_to_other_tier(): void
+    {
+        [$standard, $room, $booking, $br1, $br2] = $this->splitSameRoomScenario();
+        $deluxe = $this->createRoomTypeWithRate('Deluxe', 2, 2000);
+        $deluxeRoom = $this->createRoom($deluxe, 'available');
+        $admin = $this->createAdmin();
+
+        // 1. change-room บน BR-2 (confirmed — pre-checkin re-point) ไปห้อง Deluxe
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br2->id}/change-room", [
+                'room_id' => $deluxeRoom->id,
+                'apply_new_rate' => true,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('room_type_changed', true);
+
+        $br2Fresh = $br2->fresh();
+        $this->assertSame((string) $deluxeRoom->id, (string) $br2Fresh->room_id);
+        $this->assertSame((string) $deluxe->id, (string) $br2Fresh->room_type_id);
+        $this->assertSame('occupied', $room->fresh()->status);     // BR-1 ยังพักห้องเดิม
+        $this->assertSame('available', $deluxeRoom->fresh()->status); // pre-checkin ไม่แตะห้องกายภาพ
+
+        // ชำระส่วนต่าง tier ก่อน (เช็คเอาท์ห้องไหนก็ตามต้องชำระครบทั้งบิล — มติ "ตั้งแต่ห้องแรก")
+        $outstanding = (int) $booking->fresh()->outstanding_amount;
+        $this->assertGreaterThan(0, $outstanding);
+        Payment::create(['booking_id' => $booking->id, 'amount' => $outstanding, 'status' => 'completed']);
+
+        // 2. เช็คเอาท์ BR-1 -> BR-2 ไม่ได้อยู่ห้องเดิมแล้ว = พิธีปกติ
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/v1/front-desk/{$booking->id}/rooms/{$br1->id}/check-out", [
+                'verified_by' => $admin->id,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('room_updates.0.stay_continues', false);
+
+        $this->assertSame('checkout_makeup', $room->fresh()->status);
+        $this->assertSame(1, HousekeepingTask::where('room_id', $room->id)->count());
     }
 }

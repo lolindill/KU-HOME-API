@@ -282,7 +282,12 @@ class FrontDeskController extends Controller
             }
 
             // 🌟 ใช้ state machine เปลี่ยนสถานะห้อง
-            $room->transitionStatusTo('occupied', $userId);
+            // ✂️ (04/12/26 split v3) พักต่อเนื่อง: แขกคนเดิมอยู่ห้องนี้จากช่วงก่อนหน้า (BR-1 ของ split)
+            //    ห้อง occupied อยู่แล้ว → ข้าม transition (occupied → occupied ไม่มีใน state machine)
+            $isContinuation = $room->status === 'occupied' && $bookingRoom->continuationPredecessor() !== null;
+            if (! $isContinuation) {
+                $room->transitionStatusTo('occupied', $userId);
+            }
 
             // 🌟 Refactor (25/06/26): BR state machine → checked_in
             //    BR ต้องเป็น confirmed ก่อน — ถ้ายังเป็น draft ให้ confirmed ก่อน
@@ -379,7 +384,11 @@ class FrontDeskController extends Controller
             // 🌟 Refactor (25/06/26): BR state machine → checked_out
             $bookingRoom->transitionStatus('checked_out', $user->role);
 
-            if ($room) {
+            // ✂️ (04/12/26 split v3) พักต่อเนื่อง: มี BR ช่วงถัดไปของบิลเดียวกันในห้องเดียวกัน
+            //    (BR-2 ของ split ที่ใช้ห้องเดิม) → แขกยังพักห้องนี้ต่อ: ห้องคง occupied ไม่สร้างงานแม่บ้าน
+            $stayContinues = $room !== null && $bookingRoom->continuationSuccessor() !== null;
+
+            if ($room && ! $stayContinues) {
                 // 🌟 ใช้ state machine เปลี่ยนสถานะห้อง → checkout_makeup
                 $room->transitionStatusTo('checkout_makeup', $validated['verified_by']);
 
@@ -418,7 +427,9 @@ class FrontDeskController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อย',
+                'message' => $stayContinues
+                    ? 'Check-out completed successfully. ห้องยังคงสถานะ occupied สำหรับช่วงพักถัดไปของรายการจองเดียวกัน'
+                    : 'Check-out completed successfully. สร้างงานให้ทีมแม่บ้านเรียบร้อย',
                 'booking_id' => $booking->id,
                 'booking_status' => $booking->status,
                 'booking_room_id' => $bookingRoom->id,
@@ -427,6 +438,7 @@ class FrontDeskController extends Controller
                         'room_number' => $room?->room_number,
                         'room_status' => $room?->status,
                         'housekeeping_task_id' => $task?->id,
+                        'stay_continues' => $stayContinues, // ✂️ split v3 — true = ห้องคง occupied ให้ BR ช่วงถัดไป
                     ],
                 ],
             ], 200);
