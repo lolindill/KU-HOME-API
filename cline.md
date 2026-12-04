@@ -2780,7 +2780,7 @@ Public route → cap `(end − start) ≤ 365` คืน (366 max) → เกิ
 - **Write paths ที่ต่อ guard (5):** `createBooking` · `addRooms` · `updateBookingRoom` (ทุกโหมดที่แตะ addon/shape) · `updateBookingRooms` (batch) · `RoomMoveController::changeDates` (shift key ไปคืนใหม่) — split-upgrade ไม่ต่อเพราะแบ่ง map เดิมไม่เพิ่มคืน
 - **ข้อความ:** "ขออภัย เตียงเสริมคืนวันที่ {date} ไม่เพียงพอ (รองรับรวมสูงสุด N เตียงต่อคืน) — กรุณาลดจำนวนเตียงเสริมหรือเปลี่ยนวันเข้าพัก"
 - **ยังไม่ทำ:** `GET /availability` ยังไม่แสดงเตียงเสริมคงเหลือต่อคืน (frontend รู้ว่าเต็มจาก 422 เท่านั้น)
-- **Tests:** `ExtraBedPoolTest` ใหม่ 11 เคส (create เกิน+rollback / ภายใน pool / แยกรายคืน / multi-room batch ตัวเอง / draft หมดอายุ+complete ไม่นับ / admin โดน / add-rooms / PUT เพิ่มเกิน / PUT ลดบนคืนที่เกินอยู่แล้ว / batch all-or-nothing / shift-dates) · full suite **1156 passed (5,038 assertions)**
+- **Tests:** `ExtraBedPoolTest` ใหม่ 11 เคส (create เกิน+rollback / ภายใน pool / แยกรายคืน / multi-room batch ตัวเอง / draft หมดอายุ+complete ไม่นับ / admin โดน / add-rooms / PUT เพิ่มเกิน / PUT ลดบนคืนที่เกินอยู่แล้ว / batch all-or-nothing / shift-dates) · full suite **1156 passed (5,038 assertions)** · patch note `docs/api_patches/2026-12-03-extra-bed-pool.md`
 
 ## 👑 King-size capacity guard ตอนจอง/แก้ห้อง (2026-12-01)
 
