@@ -105,7 +105,9 @@ class CleanupImages extends Command
         // ── 3) retention — สลิปของ confirmation ที่ถูก rejected เก่ากว่า N วัน → ลบรูป
         //    ⚠️ คง confirmation row ไว้ตาม audit trail (ลบเฉพาะรูป)
         //    ⚠️ สลิป verified เก็บไว้ทั้งหมด — หลักฐานการเงิน ห้ามลับอัตโนมัติ
-        $retentionDays = max(1, (int) env('SLIP_RETENTION_DAYS', 30));
+        //    🎯 อ่านผ่าน config (config/image_retention.php ← env SLIP_RETENTION_DAYS, default 30)
+        //       ห้ามกลับไปเรียก env() ตรง ๆ — จะคืน null เมื่อเปิด config:cache แล้ว retention เงียบ ๆ กลายเป็น default
+        $retentionDays = max(1, (int) config('image_retention.slip_days', 30));
         $expiredSlipIds = BookingConfirmation::query()
             ->where('status', 'rejected')
             ->where('created_at', '<', Carbon::now()->subDays($retentionDays))
@@ -123,7 +125,8 @@ class CleanupImages extends Command
 
         // ── 4) retention — หลักฐานการเข้าพัก check-in (REQ-033) เก็บ 365 วัน (1 ปี)
         //    ⚠️ ตัดตามอายุ 365 วันตรงๆ ไม่มีข้อยกเว้นแบบสลิป verified
-        $evidenceRetentionDays = max(1, (int) env('CHECKIN_EVIDENCE_RETENTION_DAYS', 365));
+        //    🎯 อ่านผ่าน config (config/image_retention.php ← env CHECKIN_EVIDENCE_RETENTION_DAYS, default 365)
+        $evidenceRetentionDays = max(1, (int) config('image_retention.checkin_evidence_days', 365));
         $expiredEvidences = Image::query()
             ->where('imageable_type', BookingRoom::class)
             ->where('created_at', '<', Carbon::now()->subDays($evidenceRetentionDays))
@@ -136,7 +139,8 @@ class CleanupImages extends Command
 
         // ── 5) retention — รูปแม่บ้าน (HousekeepingTask) เก็บ 90 วัน (REQ-048)
         //    รูปที่สร้างเกิน N วัน (default 90) → ลบรูป (hook deleting จะลบไฟล์บน disk ให้)
-        $hkRetentionDays = max(1, (int) env('HOUSEKEEPING_PHOTO_RETENTION_DAYS', 90));
+        //    🎯 อ่านผ่าน config (config/image_retention.php ← env HOUSEKEEPING_PHOTO_RETENTION_DAYS, default 90)
+        $hkRetentionDays = max(1, (int) config('image_retention.housekeeping_photo_days', 90));
         $expiredHkPhotos = Image::query()
             ->where('imageable_type', HousekeepingTask::class)
             ->where('created_at', '<', Carbon::now()->subDays($hkRetentionDays))

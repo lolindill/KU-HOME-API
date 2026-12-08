@@ -1722,49 +1722,17 @@ class BookingController extends Controller
                 ];
             }
 
-            foreach ($requestedByType as $rtId => $requests) {
-                // ตรวจทีละช่วงวันของห้องที่ขอจอง — นับทั้ง existing bookings และ batch requests ที่ overlap
-                // (เพื่อกันกรณีห้อง 2 ห้องใน booking เดียวกันจองช่วงเวลาที่ทับซ้อนกัน)
-                foreach ($requests as $checkReq) {
-                    $checkIn = Carbon::parse($checkReq['check_in']);
-                    $checkOut = Carbon::parse($checkReq['check_out']);
-
-                    // 🎫 denominator = sellable pool ของช่วงนี้ (ticket 03 — ตัด period, flag ขยายเฉพาะ admin)
-                    $totalRooms = $this->sellableCapacity($rtId, $checkIn, $checkOut, $request);
-
-                    // 🌟 Refactor (25/06/26): availability นับที่ BR-level (มี check_in/check_out ของตัวเอง)
-                    // นับตั้งแต่ draft ขึ้นไป (availability counting = C — block ห้องเมื่อมีคนจองตั้งแต่ตอนนั้น)
-                    $existingBooked = BookingRoom::where('room_type_id', $rtId)
-                        ->holdingSlot()
-                        ->where('check_in', '<', $checkOut)
-                        ->where('check_out', '>', $checkIn)
-                        ->count();
-
-                    // นับห้องใน batch นี้ที่ overlap กับช่วงวันของห้องปัจจุบัน
-                    $batchOverlapping = 0;
-                    foreach ($requests as $otherReq) {
-                        $otherIn = Carbon::parse($otherReq['check_in']);
-                        $otherOut = Carbon::parse($otherReq['check_out']);
-                        if ($otherIn < $checkOut && $otherOut > $checkIn) {
-                            $batchOverlapping++;
-                        }
-                    }
-
-                    if (($existingBooked + $batchOverlapping) > $totalRooms) {
-                        throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
-                    }
-
-                    // 👑 (01/12/26) ห้องที่ขอ king → ตรวจ pool ห้อง king เพิ่ม (นับ king ใน batch ที่ overlap)
-                    if ($checkReq['king']) {
-                        $batchKingOverlapping = count(array_filter($requests, fn ($o) => $o['king']
-                            && Carbon::parse($o['check_in']) < $checkOut
-                            && Carbon::parse($o['check_out']) > $checkIn));
-                        $this->assertKingCapacity($rtId, $checkIn, $checkOut, $request, $batchKingOverlapping);
-                    }
-                }
-            }
+            // 🛡️ จุดที่ 1 — fast-fail เหมือนพฤติกรรมเดิม: ห้องเต็มตอบ 422 ทันทีโดยไม่เข้าคิว lock
+            $this->assertAvailability($requestedByType, $request);
 
             $confirmationNo = Booking::generateUniqueConfirmation();
+
+            // 🛡️ (2026-12-08, booking-burst-hardening ticket 01) จุดที่ 2 — authoritative:
+            //    ณ จุดนี้ request ถือ row lock ของ booking_sequences แล้ว (DB::transaction ซ้อน
+            //    ใน generateUniqueConfirmation เป็น savepoint — ไม่ commit — lock ถือต่อจนถึง
+            //    DB::commit() ชั้นนอก) คู่แข่งที่ commit draft เข้ามาระหว่าง "นับครั้งแรก → ถือ lock"
+            //    จะถูกนับเห็นที่จุดนี้เสมอ → 422 ก่อนเขียน row ใด ๆ ปิดหน้าต่าง race create-vs-create
+            $this->assertAvailability($requestedByType, $request);
 
             $source = $validated['source'];
             if (! $isAdmin && $source === 'admin') {
@@ -2068,6 +2036,62 @@ class BookingController extends Controller
 
             return $guest;
         }, $guests);
+    }
+
+    /**
+     * 🛡️ (2026-12-08, wayfinder/booking-burst-hardening ticket 01) availability check ของ createBooking
+     *    ย้ายมาจาก inline เดิม (ย้ายล้วน — ไม่เปลี่ยนเงื่อนไข) เพื่อเรียก 2 จุด:
+     *    1) ก่อน Booking::generateUniqueConfirmation() — fast-fail เหมือนพฤติกรรมเดิม
+     *       (ห้องเต็มตอบ 422 ทันทีโดยไม่เข้าคิว lock)
+     *    2) หลัง generateUniqueConfirmation() คืนค่า — จุด authoritative: ขณะนั้นถือ row lock
+     *       ของ booking_sequences อยู่ (DB::transaction ซ้อน = savepoint ไม่ commit — lock ถือ
+     *       ต่อจนถึง DB::commit() ชั้นนอก) คู่แข่งที่ commit draft ระหว่าง "นับจุดที่ 1 → ถือ lock"
+     *       จึงถูกนับเห็นเสมอ → ปิดหน้าต่าง race create-vs-create (TOCTOU)
+     *    ⚠️ ราคาที่ยอมรับ: critical section ยาวขึ้น ~3 round-trip — อย่า optimize เพิ่ม (มติ owner)
+     */
+    private function assertAvailability(array $requestedByType, Request $request): void
+    {
+        foreach ($requestedByType as $rtId => $requests) {
+            // ตรวจทีละช่วงวันของห้องที่ขอจอง — นับทั้ง existing bookings และ batch requests ที่ overlap
+            // (เพื่อกันกรณีห้อง 2 ห้องใน booking เดียวกันจองช่วงเวลาที่ทับซ้อนกัน)
+            foreach ($requests as $checkReq) {
+                $checkIn = Carbon::parse($checkReq['check_in']);
+                $checkOut = Carbon::parse($checkReq['check_out']);
+
+                // 🎫 denominator = sellable pool ของช่วงนี้ (ticket 03 — ตัด period, flag ขยายเฉพาะ admin)
+                $totalRooms = $this->sellableCapacity($rtId, $checkIn, $checkOut, $request);
+
+                // 🌟 Refactor (25/06/26): availability นับที่ BR-level (มี check_in/check_out ของตัวเอง)
+                // นับตั้งแต่ draft ขึ้นไป (availability counting = C — block ห้องเมื่อมีคนจองตั้งแต่ตอนนั้น)
+                $existingBooked = BookingRoom::where('room_type_id', $rtId)
+                    ->holdingSlot()
+                    ->where('check_in', '<', $checkOut)
+                    ->where('check_out', '>', $checkIn)
+                    ->count();
+
+                // นับห้องใน batch นี้ที่ overlap กับช่วงวันของห้องปัจจุบัน
+                $batchOverlapping = 0;
+                foreach ($requests as $otherReq) {
+                    $otherIn = Carbon::parse($otherReq['check_in']);
+                    $otherOut = Carbon::parse($otherReq['check_out']);
+                    if ($otherIn < $checkOut && $otherOut > $checkIn) {
+                        $batchOverlapping++;
+                    }
+                }
+
+                if (($existingBooked + $batchOverlapping) > $totalRooms) {
+                    throw new \Exception('ขออภัย ห้องพักประเภทที่เลือกเต็มแล้วในช่วงเวลาดังกล่าว', 422);
+                }
+
+                // 👑 (01/12/26) ห้องที่ขอ king → ตรวจ pool ห้อง king เพิ่ม (นับ king ใน batch ที่ overlap)
+                if ($checkReq['king']) {
+                    $batchKingOverlapping = count(array_filter($requests, fn ($o) => $o['king']
+                        && Carbon::parse($o['check_in']) < $checkOut
+                        && Carbon::parse($o['check_out']) > $checkIn));
+                    $this->assertKingCapacity($rtId, $checkIn, $checkOut, $request, $batchKingOverlapping);
+                }
+            }
+        }
     }
 
     /**

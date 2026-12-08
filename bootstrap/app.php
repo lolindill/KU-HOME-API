@@ -48,6 +48,16 @@ return Application::configure(basePath: $baseDir)
             'role' => CheckRole::class, // 👈 เติมบรรทัดนี้ลงไปค่ะ!
         ]);
 
+        // 🌐 (2026-12-08, booking-burst-hardening ticket 04) Trust reverse proxy ของ KU เฉพาะ IP เดียว
+        //    — หลักฐาน access.log บน VPS (ticket 05): REMOTE_ADDR = 158.108.224.12 ทุกบรรทัด
+        //    (proxy ของ KU คั่นอยู่) → Request::ip()/throttle:5,1 ของ login/SSO นับ IP client
+        //    จริงจาก X-Forwarded-For เฉพาะเมื่อ request มาจาก proxy นี้เท่านั้น
+        //    ⚠️ ต้องเป็น literal IP — ห้าม env(): closure นี้รันตอน resolve HttpKernel
+        //       (ก่อน Dotenv โหลด .env) env() ที่นี่จะได้ null เสมอบน HTTP
+        //    🛑 ห้าม trust กว้างกว่านี้ (* หรือ CIDR กว้าง) — REMOTE_ADDR อื่นส่ง XFF ปลอม
+        //       จะถูกเมิน (fail-closed) · เจอ IP proxy เพิ่มใน access.log ค่อยเติมทีหลัง
+        $middleware->trustProxies(at: '158.108.224.12');
+
         // 🎯 Global middleware บน API group: บังคับ Accept: application/json ทุก /api/* request
         //    (prepend ให้ทำงานก่อน throttle/auth:sanctum — see RequireJsonAccept)
         $middleware->api(prepend: [
