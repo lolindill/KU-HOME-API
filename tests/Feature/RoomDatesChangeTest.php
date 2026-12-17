@@ -565,6 +565,9 @@ class RoomDatesChangeTest extends TestCase
     public function test_shift_confirmed_container_without_room_skips_room_check(): void
     {
         $standard = $this->createRoomTypeWithRate('Standard', 2, 1000);
+        // 🛡️ (2026-12-17) ประเภทต้องมีห้องจริงให้ type-capacity guard ผ่าน (ประเภท 0 ห้อง = จัดห้องไม่ได้ → 422)
+        //    — BR ยังไม่มีเลขห้อง จึงยังข้ามตรวจห้องกายภาพตามที่ test นี้ pin
+        $this->createRoom($standard);
         $booking = $this->createBooking();
         $br = $this->createBookingRoom($booking, $standard, null); // room_id = null
         $admin = $this->createAdmin();

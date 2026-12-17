@@ -3061,6 +3061,82 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 
 ---
 
+### GET `/front-desk/available-rooms` — Free room numbers for manual move (ห้องว่างตลอดช่วง ทุกประเภท)
+
+🔎 **(2026-12-17)** — คืน **เลขห้องจริงทุกห้องที่ว่างตลอดทั้งช่วง** `[check_in, check_out)` **ไม่กรองประเภทห้อง** — ใช้เลือกห้องปลายทางก่อนยิง `change-room` (admin ตัดสินใจย้ายเอง) · read-only ไม่ lock ไม่ถือ slot
+
+🔒 **Admin + Staff only** (`role:admin,staff` + re-check ใน controller — สิทธิ์เดียวกับ `change-room`)
+
+**Query params:**
+
+| Param | Type | Required | หมายเหตุ |
+|---|---|---|---|
+| `check_in` | date `YYYY-MM-DD` | ✅ | **ย้อนอดีตได้** — การย้ายกลางพัก (BR `checked_in`) ให้ส่งวันที่ของ BR ตรง ๆ เพราะ guard ของ `change-room` ตรวจทั้งช่วงพักรวมคืนที่ผ่านไปแล้ว |
+| `check_out` | date `YYYY-MM-DD` | ✅ | ต้องหลัง `check_in` · ช่วงไม่เกิน **366 คืน** (`422`) |
+
+**นิยาม "ว่าง" = ชุดเดียวกับ guard ของ `change-room` (ห้องที่อยู่ในรายการ = ผ่าน overlap + maintenance check ของ change-room สำหรับช่วงเดียวกัน):**
+- ไม่มี `booking_room` ที่ยึด slot (`holdingSlot()`) ผูกห้องนี้ทับคืนใดคืนหนึ่งในช่วง (half-open — BR ที่ `check_out` = `check_in` ของช่วง หรือ `check_in` = `check_out` ของช่วง ไม่ทับ)
+- ไม่ติด **maintenance period** ทับช่วง
+- **reserved period ไม่บล็อก** (ธรรมเนียม check-in/change-room ของ admin/staff) — ห้องยังโผล่แต่ `is_reserved: true` + แนบ `reserved_periods`
+- BR ที่ยังไม่มีเลขห้อง (`room_id = null`) **ไม่ตัดห้องใด**
+- BR ของการย้ายเองก็ยึดห้องปัจจุบันอยู่ → ห้องเดิมของ BR จะไม่อยู่ในรายการ (change-room ห้ามย้ายเข้าห้องเดิมอยู่แล้ว)
+
+**ไม่ได้ตรวจ (frontend/admin ต้องพิจารณาเอง):**
+- **สถานะบอร์ด** — คืน `status` ให้ดู: การย้ายกลางพัก (BR `checked_in`) `change-room` รับเฉพาะห้อง `available|prep_checkin|dirty` · ย้ายก่อนเช็คอินไม่ตรวจสถานะบอร์ด
+- **จำนวนแขก** — เทียบ `max_guests` เอง (`change-room` ตอบ `422` ถ้าแขกเกิน)
+- **capacity ระดับประเภทห้อง** — endpoint นี้ไม่รู้ประเภทต้นทางของ BR จึงไม่ตรวจ · 🛡️ **(17/12/26) `change-room` ข้ามประเภทตรวจเองแล้ว** — ห้องในรายการที่เป็นคนละประเภทกับ BR อาจได้ `422` ถ้าประเภทปลายทางถูกรายการที่ยังรอจัดห้องจองเต็มในคืนใดคืนหนึ่ง (ดูเงื่อนไขใน change-room ด้านล่าง)
+
+**Response `200`:**
+```json
+{
+  "status": "success",
+  "message": "ดึงรายการห้องที่ว่างตลอดช่วงวันที่เรียบร้อยแล้ว",
+  "check_in": "2026-12-20",
+  "check_out": "2026-12-23",
+  "nights": 3,
+  "total_rooms": 2,
+  "rooms": [
+    {
+      "id": "room-uuid",
+      "room_number": "502",
+      "floor": 5,
+      "bed_type": "twin",
+      "room_type_id": "room-type-uuid",
+      "room_type_name_en": "Standard",
+      "room_type_name_th": "สแตนดาร์ด",
+      "max_guests": 2,
+      "status": "dirty",
+      "is_reserved": false,
+      "reserved_periods": []
+    },
+    {
+      "id": "room-uuid-2",
+      "room_number": "801",
+      "floor": 8,
+      "bed_type": "king_size",
+      "room_type_id": "room-type-uuid-2",
+      "room_type_name_en": "Deluxe",
+      "room_type_name_th": "ดีลักซ์",
+      "max_guests": 2,
+      "status": "available",
+      "is_reserved": true,
+      "reserved_periods": [
+        { "id": "period-uuid", "start_date": "2026-12-21", "end_date": null }
+      ]
+    }
+  ]
+}
+```
+> `rooms` เรียงตาม `room_number` · `status` = สถานะบอร์ด **วันนี้** ไม่ใช่ความว่างของช่วง · `reserved_periods[].end_date` = exclusive (`null` = เปิดปลาย)
+
+| Code | เมื่อ |
+|---|---|
+| `401` | ไม่ได้ login |
+| `403` | ไม่ใช่ admin/staff |
+| `422` | ไม่ส่ง `check_in`/`check_out` · `check_out` ไม่หลัง `check_in` · ช่วงเกิน 366 คืน |
+
+---
+
 ### POST `/front-desk/{bookingId}/rooms/{bookingRoomId}/change-room` — In-stay room move (ย้ายห้องหลัง check-in)
 
 🚪 **(2026-11-04 · 🔄 **ขยาย gate + downgrade + manual price ตาม tier-endpoints-v2 2026-11-11**)** — ย้ายแขกไปห้องจริง (room_id) ใหม่ พร้อมเปลี่ยนประเภทห้องได้ในคราวเดียว — ได้ทั้ง **กลางทางหลังเช็คอิน** และ **ก่อนเช็คอิน** (BR มีเลขห้องแล้วหลัง T-2 auto-assign)
@@ -3073,6 +3149,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 - ห้องใหม่ ≠ ห้องปัจจุบัน · **เฉพาะ BR `checked_in`:** ห้องใหม่สถานะ `available|prep_checkin|dirty` · 🗓️ **(2026-11-26) BR `confirmed`/`draft` (ก่อนเช็คอิน) ไม่ตรวจสถานะบอร์ดของห้องใหม่** — ย้ายล่วงหน้าเข้าห้องที่วันนี้ `occupied`/`checkout_makeup` ได้ ถ้าช่วงพักไม่ทับ (กันซ้อนด้วย overlap + maintenance ข้อถัดไป · ความพร้อมห้องตรวจอีกทีตอนเช็คอิน)
 - ห้องใหม่ไม่ติด **maintenance period** ทับช่วงพัก (reserved ผ่าน — ธรรมเนียมเดียวกับ check-in) · ไม่มี BR อื่น `holdingSlot()` ทับช่วงเข้าพักของ BR นี้
 - จำนวนแขกเดิม ≤ `max_guests` ของ type ใหม่
+- 🛡️ **(2026-12-17) ย้ายข้ามประเภท — ประเภทปลายทางต้องเหลือที่ว่างทุกคืน** (แก้ bug overbooking: เดิมตรวจแค่ห้องกายภาพ ย้ายเข้าห้องที่ว่างจริงได้แม้ประเภทนั้นถูกรายการที่ยังไม่มีเลขห้องจองเต็ม → `assign-rooms` จัดห้องไม่ลงภายหลัง) · ตรวจ**รายคืน**ในช่วง `[max(check_in, วันนี้), check_out)` ว่า `จำนวน BR ประเภทปลายทางที่ยึด slot คืนนั้น (ไม่นับ BR นี้) + 1 ≤ ห้องประเภทปลายทางที่ไม่ติด period คืนนั้น` · ห้องปลายทางนับเข้า pool เสมอแม้ติด reserved period (ใช้ห้องสำรองไม่แย่งห้องขาย) · BR ที่ถูกจัดลงห้องนอก pool (เช่นห้องสำรอง) ไม่นับ · คืนที่ผ่านไปแล้วของการย้ายกลางพักไม่ตรวจ · **ย้ายในประเภทเดิมไม่ตรวจ** · ไม่ผ่าน = `422` ระบุวันที่ + จำนวนการจอง/ห้อง
 - 🔄 **เลิก upgrade-only (v2)** · 🎚️ **default คงราคาเดิม (2026-11-16):** type ใหม่แพง/ถูกกว่าได้ — **ไม่ส่ง `apply_new_rate` หรือส่ง `false` = คงราคาห้องเดิมทั้งขาขึ้น/ลง** (`surcharge_amount = 0`, รวมห้องอื่นในบิลด้วย) · ส่ง `apply_new_rate: true` = คำนวณตาม effective rate ของ type ใหม่ · ส่ง `price_per_night` = ใช้ราคาที่กรอกเสมอ
 
 **ผลลัพธ์ (ใน transaction เดียว):** BR คงสถานะเดิม (สถานะไม่เปลี่ยน) แต่ชี้ `room_id`/`room_type_id` ใหม่
@@ -3116,7 +3193,7 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 |---|---|
 | `403` | ไม่ใช่ admin/staff |
 | `404` | ไม่พบ booking / BR ไม่ได้อยู่ใต้ booking นี้ / ไม่พบห้อง |
-| `422` | ผิดเงื่อนไขใด ๆ ด้านบน (BR ไม่มีห้อง/สถานะไม่ผ่าน gate, ห้องไม่พร้อม, overlap, maintenance, guests เกิน) |
+| `422` | ผิดเงื่อนไขใด ๆ ด้านบน (BR ไม่มีห้อง/สถานะไม่ผ่าน gate, ห้องไม่พร้อม, overlap, maintenance, guests เกิน, ประเภทปลายทางเต็มในคืนใดคืนหนึ่ง) |
 
 ---
 
@@ -3233,7 +3310,9 @@ Assigns the room (if not yet assigned) and transitions the booking_room to `chec
 **เรื่องห้อง (เฉพาะ BR ที่มีเลขห้อง — strict same-room, ไม่ auto-allocate ตามมติ owner):**
 - ห้องเดิมต้อง**ว่างช่วงวันใหม่** — overlap ผ่าน `holdingSlot()` ตัดตัวเองออก (half-open: วันเช็คเอาท์ไม่นับครอบห้อง) · ไม่ว่าง = `422` ชี้ให้ใช้ `change-room` คู่กัน
 - ห้องอยู่ในช่วง **maintenance period** ทับวันใหม่ → `422` · **reserved period ไม่บล็อก** (ตามธรรมเนียม change-room/split-upgrade ฝั่ง admin+staff)
-- BR **ไม่มีห้อง → ข้ามตรวจห้องทั้งหมด** (ไปจัดตอน `PUT /bookings/{id}/assign-rooms` ตามปกติ)
+- BR **ไม่มีห้อง → ข้ามตรวจห้องกายภาพ** (ไปจัดตอน `PUT /bookings/{id}/assign-rooms` ตามปกติ)
+
+**🛡️ ห้องว่างระดับประเภท (2026-12-17 — bugfix overbooking · ทั้ง BR มีและไม่มีเลขห้อง):** เดิมไม่ตรวจเลย → เลื่อนวันเข้าคืนที่ประเภทห้องถูกรายการรอจัดห้องจองเต็มได้ แล้วไปพังตอน `assign-rooms` · ตอนนี้ตรวจ**รายคืนเฉพาะคืนที่เพิ่งได้มา** (ชุดใหม่ − ชุดเดิม — คืนที่ซ้อนชุดเดิม BR ถือ slot อยู่แล้ว ไม่ตรวจซ้ำ) ว่า `จำนวน BR ประเภทเดียวกันที่ยึด slot คืนนั้น (ไม่นับ BR นี้) + 1 ≤ ห้องของประเภทที่ไม่ติด period คืนนั้น` · BR มีห้อง → ห้องตัวเองนับเข้า pool เสมอแม้ติด reserved · BR ที่อยู่ห้องนอก pool (ห้องสำรอง) ไม่นับ · ไม่ผ่าน = `422` ระบุวันที่ + จำนวนการจอง/ห้อง (กติกาเดียวกับ `change-room` ข้ามประเภท)
 
 **ผลลัพธ์ (ใน transaction เดียว):** BR อัปเดต `check_in`/`check_out` ใหม่ (สถานะคงเดิม — **ไม่ transition สถานะใด**) · addon `extra_beds_by_night` **เลื่อน key ตาม delta วัน คง qty เดิม** (breakfast toggle/code คงเดิม — ยอดคิดใหม่ × คืน × หัว ตอน reprice กับ early/late hours คงมูลค่า) · reprice ทั้งบิลจากเรทวันนี้ผ่าน `DiscountService::reprice()` (⚠️ caveat ตระกูล — ราคาบิลอื่นบนใบเดียวกันอาจไหลตามเรทปัจจุบัน) + `syncIsPaid()` (ส่วนต่างไหลเข้า `outstanding_amount` — เก็บต่อผ่าน front-desk payment) · audit: `StatusChangeLog` note row ของ BR (from=to=สถานะเดิม, เล่าวันเดิม→ใหม่ + delta + ราคาเดิม→ใหม่)
 

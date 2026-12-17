@@ -302,6 +302,11 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
                 ->where('bookingRoomId', '[0-9a-f\-]{36}');
             Route::post('/{bookingId}/payment', [FrontDeskController::class, 'recordPayment']);
 
+            // 🔎 Available rooms for manual move (2026-12-17) — เลขห้องที่ว่างตลอดช่วง check_in–check_out
+            //    ทุกประเภทห้อง (ไม่กรอง type) · กฎ "ว่าง" ชุดเดียวกับ guard ของ change-room
+            //    (holdingSlot overlap + maintenance period · reserved ไม่บล็อกแต่ติดธง) · read-only
+            Route::get('/available-rooms', [RoomMoveController::class, 'availableRooms']);
+
             // 🚪 In-stay room move (2026-11-04) — ย้ายห้องจริงหลัง check-in + เปลี่ยนประเภทห้องแบบ upgrade-only
             Route::post('/{bookingId}/rooms/{bookingRoomId}/change-room', [RoomMoveController::class, 'changeRoom'])
                 ->where('bookingId', '[0-9a-f\-]{36}')
