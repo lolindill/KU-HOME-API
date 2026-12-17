@@ -161,6 +161,14 @@ class RoomMoveController extends Controller
                 );
             }
 
+            // 🛡️ (2026-12-17) type-capacity guard — ย้ายข้ามประเภทต้องเหลือที่ว่างระดับประเภททุกคืน
+            //    เดิมตรวจแค่ห้องกายภาพ → ย้ายเข้าห้องที่ว่างจริง แต่ประเภทนั้นถูก BR ที่ยังไม่มีเลขห้อง
+            //    จองเต็มแล้ว = overbooking (assign-rooms จัดห้องไม่ลงภายหลัง) · ย้ายในประเภทเดิมไม่ตรวจ
+            //    (จำนวน BR ต่อประเภทไม่เปลี่ยน — กันประเภทที่ล้นอยู่แล้วบล็อกการย้ายหนีห้องเสีย)
+            if ($typeChanged) {
+                $this->assertTypeCapacityForMove($bookingRoom, $newRoom);
+            }
+
             // 🚪 Commit การย้าย — BR คงสถานะเดิม (สถานะไม่เปลี่ยน จึงไม่ผ่าน transitionStatus)
             $bookingRoom->update([
                 'room_id' => $newRoom->id,
@@ -316,6 +324,98 @@ class RoomMoveController extends Controller
         } catch (\Exception $e) {
             return $this->handleCatch('Change-room', $e);
         }
+    }
+
+    /**
+     * 🔎 Available rooms for manual move (2026-12-17) — เลขห้องที่ว่าง "ตลอดทั้งช่วง" [check_in, check_out)
+     *    ทุกประเภทห้อง (ไม่กรอง room type) — ใช้ประกอบการตัดสินใจของ admin/staff ก่อนยิง change-room
+     *
+     *    นิยาม "ว่าง" = ชุดเดียวกับ guard ของ changeRoom เป๊ะ (ห้องที่โผล่ในรายการ = ผ่าน overlap
+     *    + maintenance guard ของ change-room สำหรับช่วงเดียวกัน):
+     *      ① ไม่มี BR ใดใน holdingSlot() ผูก room_id นี้ทับช่วง (half-open เดียวกับทุก availability)
+     *      ② ไม่ติด maintenance period ทับช่วง
+     *      · reserved period ไม่บล็อก (ธรรมเนียม check-in/change-room ของ admin/staff) — ติดธง
+     *        is_reserved + แนบช่วงให้เห็นแทน
+     *    · check_in ย้อนอดีตได้ — การย้ายกลางพัก (BR checked_in) guard ของ change-room ตรวจทั้งช่วงพัก
+     *      รวมคืนที่ผ่านไปแล้ว frontend จึงควรส่งวันที่ของ BR ตรง ๆ
+     *    · ไม่ตรวจสถานะบอร์ด — คืน `status` ให้ frontend ตัดสินเอง (change-room กลางพักรับเฉพาะ
+     *      available|prep_checkin|dirty · ก่อนเช็คอินไม่ตรวจ)
+     *    · ไม่ตรวจ capacity ระดับประเภทห้อง (ไม่รู้ประเภทต้นทาง) — change-room ข้ามประเภทตรวจเองผ่าน
+     *      assertTypeCapacityForMove() (17/12/26) → ห้องในรายการอาจโดน 422 ถ้าประเภทปลายทางเต็ม
+     *    · read-only ล้วน ไม่ lock ไม่ถือ slot — ผลเป็น snapshot ตอน query, change-room ตรวจซ้ำตอน commit
+     */
+    public function availableRooms(Request $request): JsonResponse
+    {
+        // 🌟 Defense-in-depth: ตรวจ role ใน controller ด้วย ไม่พึ่ง middleware อย่างเดียว
+        $user = $request->user();
+        if (! $user || ! in_array($user->role, ['admin', 'staff'], true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'ต้องเป็นแอดมินหรือเจ้าหน้าที่เท่านั้นถึงจะดูรายการห้องว่างสำหรับย้ายห้องได้',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'check_in' => 'required|date',
+            'check_out' => 'required|date|after:check_in',
+        ]);
+
+        $checkIn = Carbon::parse($validated['check_in'])->startOfDay();
+        $checkOut = Carbon::parse($validated['check_out'])->startOfDay();
+        $nights = (int) $checkIn->diffInDays($checkOut);
+
+        // 🌟 DoS guard: เพดาน 366 คืน (ระดับเดียวกับ calendar endpoints)
+        if ($nights > 366) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'ช่วงวันที่ต้องไม่เกิน 366 คืน',
+            ], 422);
+        }
+
+        $rooms = Room::query()
+            ->with([
+                'roomType:id,name_en,name_th,max_guests',
+                // 🏨 reserved period ที่ทับช่วง — ไม่บล็อกการย้าย แต่ต้องโชว์ให้ admin เห็น
+                'periods' => fn ($q) => $q->overlapping($checkIn, $checkOut, RoomStatePeriod::KIND_RESERVED)
+                    ->orderBy('start_date'),
+            ])
+            // ② maintenance period absolute — shared scope เดียวกับ availability ทุก endpoint
+            ->freeOfPeriod($checkIn, $checkOut, RoomStatePeriod::KIND_MAINTENANCE)
+            // ① ไม่มี BR ที่ยึด slot ผูกห้องนี้ทับช่วง (holdingSlot — ห้ามเขียนเงื่อนไขสถานะเอง)
+            ->whereDoesntHave('bookingRooms', fn ($q) => $q->holdingSlot()
+                ->where('check_in', '<', $checkOut)
+                ->where('check_out', '>', $checkIn))
+            ->orderBy('room_number')
+            ->get()
+            ->map(fn (Room $room) => [
+                'id' => $room->id,
+                'room_number' => $room->room_number,
+                'floor' => $room->floor,
+                'bed_type' => $room->bed_type,
+                'room_type_id' => $room->room_type_id,
+                'room_type_name_en' => $room->roomType->name_en ?? null,
+                'room_type_name_th' => $room->roomType->name_th ?? null,
+                'max_guests' => $room->roomType->max_guests ?? null,
+                // สถานะบอร์ด "วันนี้" — ไม่ใช่ความว่างของช่วง (ดู docblock)
+                'status' => $room->status,
+                'is_reserved' => $room->periods->isNotEmpty(),
+                'reserved_periods' => $room->periods->map(fn (RoomStatePeriod $period) => [
+                    'id' => $period->id,
+                    'start_date' => $period->start_date->toDateString(),
+                    'end_date' => $period->end_date?->toDateString(),
+                ])->values()->all(),
+            ])
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'ดึงรายการห้องที่ว่างตลอดช่วงวันที่เรียบร้อยแล้ว',
+            'check_in' => $checkIn->toDateString(),
+            'check_out' => $checkOut->toDateString(),
+            'nights' => $nights,
+            'total_rooms' => $rooms->count(),
+            'rooms' => $rooms,
+        ]);
     }
 
     /**
@@ -697,6 +797,8 @@ class RoomMoveController extends Controller
      *   change-room/split-upgrade ฝั่ง admin+staff) · ไม่ว่าง = 422 ชี้ change-room
      *   (ไม่ auto-allocate — มติ owner)
      * - ไม่มีห้อง → ข้ามตรวจห้อง (ไปจัดตอน assign-rooms ตามปกติ)
+     * - 🛡️ (2026-12-17) ทั้งมี/ไม่มีห้อง: type capacity รายคืนเฉพาะคืนที่เพิ่งได้มา (assertTypeCapacity) —
+     *   ประเภทเต็มด้วย BR รอจัดห้อง = 422 (เดิมไม่ตรวจ → overbooking)
      * - ไม่ transition สถานะใด (มติตระกูล — audit ผ่าน StatusChangeLog note row)
      * - addon extra_beds_by_night เลื่อน key ตาม delta วัน คง qty เดิม (คืนคงเดิมทั้งหมด)
      * - reprice ทั้งบิลจากเรทวันนี้ (caveat ตระกูล — float) + syncIsPaid (มติ v2 ข้อ 1)
@@ -843,6 +945,23 @@ class RoomMoveController extends Controller
                 }
             }
 
+            // 🛡️ (2026-12-17) type-capacity guard — เดิมไม่ตรวจเลย: BR ไม่มีห้องข้ามตรวจทั้งหมด และ BR
+            //    มีห้องตรวจแค่ห้องตัวเอง → เลื่อนเข้าคืนที่ประเภทนั้นถูก BR รอจัดห้องจองเต็มได้ = overbooking
+            //    · ตรวจเฉพาะ "คืนที่เพิ่งได้มา" (ชุดใหม่ − ชุดเดิม) — คืนที่ซ้อนชุดเดิม BR ถือ slot อยู่แล้ว
+            //      จำนวนต่อประเภทไม่เปลี่ยน (กันประเภทที่ล้นอยู่แล้วบล็อกการเลื่อนที่ไม่ได้ทำให้แย่ลง)
+            //    · BR มีห้อง → ห้องตัวเองเป็น pool room (ติด reserved ก็ไม่แย่งห้องขาย)
+            $addedNights = array_values(array_diff(
+                $this->nightsBetween($newIn, $newOut),
+                $this->nightsBetween($oldIn, $oldOut)
+            ));
+            $this->assertTypeCapacity(
+                $bookingRoom->room_type_id,
+                $addedNights,
+                $bookingRoom->id,
+                $bookingRoom->room_id,
+                'ไม่สามารถย้ายวันเข้าพักมาชุดวันนี้ได้ เนื่องจากจะทำให้รายการจองที่ยังรอจัดห้องไม่มีห้องเข้าพัก กรุณาเลือกชุดวันอื่น'
+            );
+
             $previousTotal = (int) $locked->total_amount;
 
             // 📅 5. Commit การย้าย — BR คงสถานะเดิม (สถานะไม่เปลี่ยน จึงไม่ผ่าน transitionStatus)
@@ -934,6 +1053,123 @@ class RoomMoveController extends Controller
         } catch (\Exception $e) {
             return $this->handleCatch('Change-dates', $e);
         }
+    }
+
+    /**
+     * 🛡️ (2026-12-17) change-room ข้ามประเภท → ตรวจ type capacity ทุกคืนในช่วง [max(check_in, วันนี้), check_out)
+     *    ห้องปลายทางเป็น pool room (นับเข้า pool แม้ติด reserved) · คืนในอดีตไม่ตรวจ (ย้ายกลางพัก —
+     *    ไม่มีผลกับการจัดห้องในอนาคต และกันข้อมูลเก่าทำ false 422)
+     */
+    private function assertTypeCapacityForMove(BookingRoom $bookingRoom, Room $newRoom): void
+    {
+        $today = Carbon::today(BookingRule::TIMEZONE)->startOfDay();
+        $checkIn = Carbon::parse($bookingRoom->check_in)->startOfDay();
+
+        $this->assertTypeCapacity(
+            $newRoom->room_type_id,
+            $this->nightsBetween($checkIn->gt($today) ? $checkIn : $today, Carbon::parse($bookingRoom->check_out)->startOfDay()),
+            $bookingRoom->id,
+            $newRoom->id,
+            'การย้ายเข้าห้องนี้จะทำให้รายการจองที่ยังรอจัดห้องไม่มีห้องเข้าพัก กรุณาเลือกห้องประเภทอื่น'
+        );
+    }
+
+    /**
+     * 🛡️ (2026-12-17) Type-capacity guard ของตระกูล RoomMove (change-room ข้ามประเภท + shift-dates) — ตรวจรายคืน
+     *
+     *    ทุกคืน n ใน $nights ต้องได้  demand(n) + 1 ≤ pool(n)   (+1 = BR ที่กำลังย้าย)
+     *    - pool(n)   = ห้องของประเภทที่ไม่ติด period ใด ๆ ในคืนนั้น (sellable pool เดียวกับ availability —
+     *                  ตัด maintenance + reserved) · $poolRoomId (ห้องที่ BR จะอยู่) นับเข้า pool เสมอแม้ติด
+     *                  reserved — admin/staff ใช้ห้องสำรองเอง ไม่ได้แย่งห้องขาย (maintenance ของห้องนั้น
+     *                  ถูก reject ที่ call site ก่อนแล้ว)
+     *    - demand(n) = BR holdingSlot() ของประเภทนั้นที่ค้างคืนนั้น (ตัด BR ที่กำลังย้าย) · BR ที่ผูกห้องนอก
+     *                  pool ในคืนนั้น (เช่น assign ลงห้องสำรองด้วย include_reserved) ไม่นับ เพราะไม่ได้ใช้ห้องใน pool
+     *    - รายคืน (ไม่ใช่นับ BR ที่ทับทั้งช่วงแบบ write path ฝั่ง booking) — กัน false 422 กับการพักยาว
+     *      ที่มี BR สั้น ๆ หมุนเวียนในประเภทนั้นหลายรายการ
+     *    - call site เลือกคืนที่ต้องตรวจเอง (เช่น shift-dates ตรวจเฉพาะคืนที่เพิ่งได้มา)
+     *    ⚠️ residual race กับ createBooking พร้อมกันยังมี (ไม่ถือ lock booking_sequences) — ระดับเดียวกับ
+     *       path อื่นที่ Out of scope ของ booking-burst-hardening
+     *
+     * @param  string[]  $nights  วันที่ YYYY-MM-DD (คืนละวัน)
+     */
+    private function assertTypeCapacity(string $roomTypeId, array $nights, string $excludeBookingRoomId, ?string $poolRoomId, string $failureHint): void
+    {
+        if (empty($nights)) {
+            return;
+        }
+        sort($nights);
+        $from = Carbon::parse($nights[0])->startOfDay();
+        $to = Carbon::parse(end($nights))->startOfDay()->addDay();
+
+        // 🗓️ ห้องของประเภท + period ที่ทับช่วง → ชุดห้องที่หลุด pool รายคืน
+        $rooms = Room::where('room_type_id', $roomTypeId)
+            ->with(['periods' => fn ($q) => $q->overlapping($from, $to)])
+            ->get();
+
+        $outOfPool = []; // [date => [room_id => true]]
+        foreach ($rooms as $room) {
+            foreach ($room->periods as $period) {
+                if ($poolRoomId !== null && (string) $room->id === (string) $poolRoomId
+                    && $period->kind === RoomStatePeriod::KIND_RESERVED) {
+                    continue;
+                }
+                $periodStart = $period->start_date->toDateString();
+                $periodEnd = $period->end_date?->toDateString();
+                foreach ($nights as $night) {
+                    if ($periodStart <= $night && ($periodEnd === null || $periodEnd > $night)) {
+                        $outOfPool[$night][(string) $room->id] = true;
+                    }
+                }
+            }
+        }
+
+        $demand = array_fill_keys($nights, 0);
+        $held = BookingRoom::where('room_type_id', $roomTypeId)
+            ->holdingSlot()
+            ->where('id', '!=', $excludeBookingRoomId)
+            ->where('check_in', '<', $to)
+            ->where('check_out', '>', $from)
+            ->get(['room_id', 'check_in', 'check_out']);
+        foreach ($held as $br) {
+            $brIn = Carbon::parse($br->check_in)->toDateString();
+            $brOut = Carbon::parse($br->check_out)->toDateString();
+            foreach ($nights as $night) {
+                if ($brIn > $night || $brOut <= $night) {
+                    continue;
+                }
+                // BR ที่อยู่ในห้องนอก pool คืนนั้น ไม่ได้แย่งห้องใน pool
+                if ($br->room_id !== null && isset($outOfPool[$night][(string) $br->room_id])) {
+                    continue;
+                }
+                $demand[$night]++;
+            }
+        }
+
+        foreach ($nights as $night) {
+            $pool = $rooms->count() - count($outOfPool[$night] ?? []);
+            if ($pool < $demand[$night] + 1) {
+                $typeName = RoomType::find($roomTypeId)?->name_en ?? '';
+                throw new \Exception(
+                    "ห้องประเภท {$typeName} ไม่มีที่ว่างเหลือในคืนวันที่ {$night} ".
+                    "(มีการจองประเภทนี้ {$demand[$night]} รายการ จากห้องที่ใช้งานได้ {$pool} ห้อง) ".
+                    $failureHint,
+                    422
+                );
+            }
+        }
+    }
+
+    /**
+     * @return string[] คืนในช่วง [from, to) เป็น YYYY-MM-DD
+     */
+    private function nightsBetween(Carbon $from, Carbon $to): array
+    {
+        $nights = [];
+        for ($d = $from->copy()->startOfDay(); $d->lt($to); $d->addDay()) {
+            $nights[] = $d->toDateString();
+        }
+
+        return $nights;
     }
 
     private function handleCatch(string $action, \Exception $e): JsonResponse
